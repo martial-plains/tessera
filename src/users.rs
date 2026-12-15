@@ -321,7 +321,7 @@ pub fn reset_two_factor(db: &Connection, target: i64) -> Res<()> {
 pub fn admin_only(action: &str) -> bool {
     ["add_folder", "remove_folder", "scan", "add_archive", "add_archive_all", "remove_item", "matches", "merge", "split",
      "add_user", "remove_user", "provider", "add_remote", "remove_remote", "sync_remotes", "fill_genres", "set_role",
-     "update_folder", "update_remote", "name_source", "update_home", "song_spotify_set", "apple_save", "apple_remove", "meta_order", "meta_order_set", "mcp_status", "mcp_set", "hue_pair", "hue_save", "hue_info", "hue_choose", "hue_remove", "sound_status", "sound_run", "sound_stop", "sound_auto", "addon_list", "addon_on", "addon_off", "soloist_save", "soloist_remove", "soloist_start", "soloist_stop", "test_folder", "test_remote", "test_archive", "test_home", "home_settings",
+     "update_folder", "update_remote", "name_source", "update_home", "song_spotify_set", "apple_save", "apple_remove", "meta_order", "meta_order_set", "mcp_status", "mcp_set", "hue_pair", "hue_save", "hue_info", "hue_choose", "hue_remove", "sound_status", "sound_run", "sound_stop", "sound_auto", "addon_list", "addon_on", "addon_off", "soloist_save", "soloist_remove", "soloist_start", "soloist_stop", "test_folder", "connect_share", "test_remote", "test_archive", "test_home", "home_settings",
      "server_setting", "transcode_cancel", "transcode_clear", "transcode_forget", "reset_password", "sign_out_others", "server_info",
      "admin_session_revoke","admin_announcement","admin_audit","admin_integrations","metadata_update","metadata_batch","art_refresh",
      "admin_role_save","admin_role_delete","admin_user_role",

@@ -2,11 +2,11 @@
 /* ---------- Provider forms ---------- */
 const MUSIC={
   folder:{name:'Folder on this computer',provider:'Filesystem (local disk)',icon:'folder',many:true,about:'Music in a folder on the computer running Tessera.'},
-  share:{name:'Network or external drive',provider:'Filesystem (remote share)',icon:'folder',many:true,about:'Connect the drive on your computer first, then give its folder here.'},
-  plex:{name:'Plex',provider:'Plex Media Server library',icon:'server',many:true,about:'Plays the music on a Plex server. Use https where you can.'},
+  share:{name:'Network or external storage',provider:'Filesystem (remote share)',icon:'folder',many:true,about:'Connect an SMB network share by entering its details, or use a folder that is already mounted on this computer.'},
+  plex:{name:'Plex',provider:'Plex Media Server library',icon:'server',many:true,about:'Connect to a Plex Media Server. Enter your server address (for example http://192.168.1.10:32400) and a Plex token. Token: plex.tv/claim or Plex Settings > Account > Authorized Devices > XML link (X-Plex-Token).'},
   webdav:{name:'WebDAV',provider:'WebDAV',icon:'cloud',many:true,about:'Plays music from a WebDAV folder. Use https where you can.'},
   subsonic:{name:'Navidrome or Subsonic',provider:'Subsonic',icon:'server',many:true,about:'Plays music from a Navidrome, Gonic or other Subsonic server. Use a user name and password made for Tessera.'},
-  jellyfin:{name:'Jellyfin',provider:'Jellyfin',icon:'server',many:true,about:'Plays the music on a Jellyfin server. Sign in with a user name and password, or leave the user name empty and paste an API key from the Jellyfin dashboard.'},
+  jellyfin:{name:'Jellyfin',provider:'Jellyfin',icon:'server',many:true,about:'Connect to a Jellyfin server. Use your Jellyfin server address (for example http://192.168.1.10:8096). Sign in with username + password, or leave username empty and paste an API key (Dashboard > API Keys).'},
   bandcamp:{name:'Bandcamp',provider:'Bandcamp',icon:'box',many:true,about:'On bandcamp.com open Fan Settings, then Subsonic, and generate a user name and password. They are not your Bandcamp login.'},
   archive:{name:'Internet Archive',provider:'Internet Archive',icon:'library',many:true,about:'Add one item from archive.org, or import a whole Internet Archive collection in one go.'},
   radio:{name:'RadioBrowser',provider:'RadioBrowser',icon:'radio',about:'A free directory of radio stations. Find them on the Radio page.'},
@@ -67,12 +67,41 @@ function musicForm(type,now){
   const saveText=now?'Save changes':'Add';
   if(!t.many)return form(title,back,t.icon,t.about,[],{saveText:now?null:'Add',save:()=>act('provider',{kind:'music',provider:t.provider,value:true,key:''}),
     remove:now?()=>{shut();act('provider',{kind:'music',provider:t.provider,value:false})}:null});
-  if(type==='folder'||type==='share'){
-    const path=input('Folder path',type==='share'?'/Volumes/Music':'/Users/you/Music',now?.path||'');
+  if(type==='folder'){
+    const path=input('Folder path','/Users/you/Music',now?.path||'');
     return form(title,back,t.icon,t.about,[name,path],{saveText,
       test:['Check folder',async()=>{if(await api('test_folder',{path:path.value}))toast('Folder found')}],
       save:async()=>await enable()&&act(now?'update_folder':'add_folder',{old:now?.path,path:path.value,name:name.value,type}),
       more:now?btn('Rescan',()=>{shut();act('scan')}):null,remove:now?remove('remove_folder',{path:now.path}):null});
+  }
+  if(type==='share'){
+    const mode=el('select',{className:'field',ariaLabel:'Connection type'},
+      el('option',{value:'smb',textContent:'SMB / Windows share'}),
+      el('option',{value:'nfs',textContent:'NFS'}),
+      el('option',{value:'mounted',textContent:'Folder already mounted on this computer'}));
+    const server=input('Server address','192.168.1.10 or nas.local','');
+    const share=input('Share / export path','music  or  /volume1/music','');
+    const user=input('Username (optional for some shares)','username','');
+    const secret=input('Password','', '', true);
+    const mountName=input('Name for this connection','NAS music',now?.name||'');
+    const path=input('Mounted folder path','/Volumes/Music or /mnt/music',now?.path||'');
+    const body=el('div',{className:'fields'});
+    const sync=()=>{const m=mode.value;body.replaceChildren(labelled(mode),
+      ...(m==='mounted'?[labelled(name),labelled(path)]:[labelled(mountName),labelled(server),labelled(share),labelled(user),labelled(secret)]));};
+    mode.onchange=sync; sync();
+    const submit=el('button',{className:'btn main',textContent:saveText});
+    dialog(title,back,el('div',{className:'about-kind dim'},icon(t.icon),el('span',{textContent:'Connect a network share (SMB/NFS) by entering its details, or pick a folder already mounted on this computer.'})),
+      el('form',{className:'fields',onsubmit:async e=>{e.preventDefault();submit.disabled=true;
+        const m=mode.value; let ok=false;
+        if(m==='mounted'){ ok=await enable()&&await act(now?'update_folder':'add_folder',{old:now?.path,path:path.value,name:name.value,type}); }
+        else { const d=await api('connect_share',{kind:m,server:server.value,share:share.value,user:user.value,secret:secret.value,name:mountName.value,save:true,old:now?.path||''}); ok=!!d; if(ok&&d) await load().then(render); }
+        if(ok)shut(); submit.disabled=false;
+      }},body,
+      el('div',{className:'bar'},btn('Connect / Check',async()=>{const m=mode.value; if(m==='mounted'){if(await api('test_folder',{path:path.value}))toast('Folder found');return}
+        toast('Connecting…',true); const d=await api('connect_share',{kind:m,server:server.value,share:share.value,user:user.value,secret:secret.value,name:mountName.value,save:false}); if(d)toast(d.path?'Connected: '+d.path:'Connected'); }),
+      now?btn('Rescan',()=>{shut();act('scan')}):null,el('span',{className:'grow'}),submit)),
+      now?el('button',{type:'button',className:'remove',onclick:()=>{if(confirm('Remove '+title+' from the Collection? Your files are not deleted.')){shut();act('remove_folder',{path:now.path})}}},icon('trash'),'Remove this provider'):null);
+    return;
   }
   if(type==='archive'){
     if(now){
@@ -102,10 +131,44 @@ function musicForm(type,now){
       }});
   }
   const r=now?.remote,saved=now?'Saved. Leave empty to keep it':null;
-  const keyOnly=type==='plex',server=keyOnly||type==='subsonic'||type==='jellyfin';
-  const url=type==='bandcamp'?null:input(server?'Server address':'Folder address',{plex:'http://192.168.1.10:32400',jellyfin:'http://192.168.1.10:8096',subsonic:'http://192.168.1.10:4533'}[type]||'https://nas.local/music',(r?.url||'').replace(/\/rest$/,''));
-  const user=keyOnly?null:input(type==='bandcamp'?'Subsonic user name':type==='jellyfin'?'User name (leave empty to use an API key)':'User name','User name',r?.user||'');
-  const secret=input(type==='plex'?'Plex token':type==='jellyfin'?'API key or password':type==='bandcamp'?'Subsonic password':'Password',saved||(type==='plex'?'Paste your token':type==='jellyfin'?'Paste the key or password':'Password'),'',true);
+  if(type==='jellyfin'){
+    const url=input('Jellyfin server address','http://192.168.1.10:8096',(r?.url||'').replace(/\/+$/,''));
+    const mode=el('select',{className:'field',ariaLabel:'Sign-in method'},
+      el('option',{value:'password',textContent:'Username + password'}),
+      el('option',{value:'key',textContent:'API key'}));
+    if(r && !r.user && r?.secret) mode.value='key';
+    const user=input('Jellyfin username','username',r?.user||'');
+    const secret=input('Password','', '', true);
+    const wrap=el('div',{className:'fields'});
+    const sync=()=>{const key=mode.value==='key';
+      secret.placeholder=saved ? 'Saved. Leave empty to keep it' : (key?'Paste API key from Dashboard > API Keys':'Jellyfin password');
+      secret.setAttribute('aria-label',key?'API key':'Password');
+      wrap.replaceChildren(labelled(mode),...(key?[]:[labelled(user)]),labelled(secret));
+      const labels=wrap.querySelectorAll('label'); if(labels.length) labels[labels.length-1].childNodes[0].textContent=key?'API key':'Password';
+    };
+    mode.onchange=sync; sync();
+    const values=()=>({id:r?.id,kind:t.provider,url:url.value,user:mode.value==='key'?'':user.value,secret:secret.value,name:name.value});
+    form(title,back,t.icon,'Connect to Jellyfin. Use your server URL. Sign in with a Jellyfin username/password, or use an API key (Dashboard > API Keys).',[name,url,wrap],{saveText,
+      test:['Test connection',async()=>{toast('Checking…',true);if(await api('test_remote',values()))toast('It works')}],
+      save:async()=>await enable()&&act(now?'update_remote':'add_remote',values()),
+      more:now?btn('Update songs',()=>{shut();act('sync_remotes')}):null,remove:now?remove('remove_remote',{id:r.id}):null});
+    return;
+  }
+  if(type==='plex'){
+    const url=input('Plex server address','http://192.168.1.10:32400',(r?.url||'').replace(/\/$/,''));
+    const secret=input('Plex token (X-Plex-Token)',saved||'Paste your Plex token','',true);
+    const help=el('p',{className:'dim',textContent:'Find it in Plex: open a media item XML and copy X-Plex-Token, or use a Plex token from your account. The server address must be reachable from Tessera.'});
+    const values=()=>({id:r?.id,kind:t.provider,url:url.value,user:'',secret:secret.value,name:name.value});
+    form(title,back,t.icon,t.about,[name,url,secret,help],{saveText,
+      test:['Test connection',async()=>{toast('Checking…',true);if(await api('test_remote',values()))toast('It works')}],
+      save:async()=>await enable()&&act(now?'update_remote':'add_remote',values()),
+      more:now?btn('Update songs',()=>{shut();act('sync_remotes')}):null,remove:now?remove('remove_remote',{id:r.id}):null});
+    return;
+  }
+  const keyOnly=false,server=type==='subsonic';
+  const url=type==='bandcamp'?null:input(server?'Server address':'Folder address',{subsonic:'http://192.168.1.10:4533'}[type]||'https://nas.local/music',(r?.url||'').replace(/\/rest$/,''));
+  const user=input(type==='bandcamp'?'Subsonic user name':server?'User name':'User name',type==='bandcamp'?'Subsonic user name':'User name',r?.user||'');
+  const secret=input(type==='bandcamp'?'Subsonic password':'Password',saved||(type==='bandcamp'?'Subsonic password':'Password'),'',true);
   const values=()=>({id:r?.id,kind:t.provider,url:url?.value||'',user:user?.value||'',secret:secret.value,name:name.value});
   form(title,back,t.icon,t.about,[name,url,user,secret].filter(Boolean),{saveText,
     test:['Test connection',async()=>{toast('Checking…',true);if(await api('test_remote',values()))toast('It works')}],

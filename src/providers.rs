@@ -507,13 +507,19 @@ fn jellyfin_token(r: &Remote) -> Res<String> {
     if let Some((t, at)) = JF_TOKENS.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
         if at.elapsed() < Duration::from_secs(1800) { return Ok(t.clone()) }
     }
-    let answer: Value = ureq::AgentBuilder::new().timeout(Duration::from_secs(15)).redirects(0).build()
+    let answer: Value = ureq::AgentBuilder::new().timeout(Duration::from_secs(15)).redirects(0)
+        .user_agent("Tessera/0.5 (self-hosted music library)").build()
         .post(&format!("{}/Users/AuthenticateByName", r.url))
-        .set("Authorization", "MediaBrowser Client=\"Tessera\", Device=\"Tessera\", DeviceId=\"tessera-server\", Version=\"0.3\"")
+        .set("X-Emby-Authorization", "MediaBrowser Client=\"Tessera\", Device=\"Tessera\", DeviceId=\"tessera-server\", Version=\"0.4\"")
+        .set("Content-Type", "application/json")
         .send_json(json!({ "Username": r.user, "Pw": r.secret }))
-        .map_err(|e| match e { ureq::Error::Status(401 | 403, _) => "Jellyfin refused the user name or password".to_string(), _ => "Could not reach Jellyfin".to_string() })?
-        .into_json()?;
-    let token = answer["AccessToken"].as_str().ok_or("Jellyfin gave no session")?.to_string();
+        .map_err(|e| match e {
+            ureq::Error::Status(401 | 403, _) => "Jellyfin refused the username or password".to_string(),
+            ureq::Error::Status(code, _) => format!("Jellyfin answered with error {code}"),
+            _ => format!("Could not reach Jellyfin at {}", r.url),
+        })?
+        .into_json().map_err(|_| "Jellyfin sent an unreadable sign-in response")?;
+    let token = answer["AccessToken"].as_str().ok_or("Jellyfin signed in but returned no access token")?.to_string();
     JF_TOKENS.lock().unwrap_or_else(|e| e.into_inner()).insert(key, (token.clone(), Instant::now()));
     Ok(token)
 }

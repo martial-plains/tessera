@@ -37,7 +37,7 @@ use library::{self as lib, Res};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{json, Value};
 use std::{collections::HashMap, env, fs::File, io::Read, path::PathBuf,
-    sync::{atomic::Ordering::Relaxed, Arc, LazyLock, Mutex}, thread};
+    process::Command, sync::{atomic::Ordering::Relaxed, Arc, LazyLock, Mutex}, thread};
 use web::{Header, Method, Request, Response};
 
 const PAGE: &str = include_str!("../web/index.html");
@@ -76,6 +76,51 @@ fn full_folder(path: &str) -> Res<String> {
     }
     if p.is_empty() || !PathBuf::from(&p).is_dir() { return Err("That folder was not found".into()) }
     Ok(std::path::absolute(&p)?.components().collect::<PathBuf>().to_string_lossy().into_owned())
+}
+
+fn mount_network_share(kind: &str, server: &str, share: &str, user: &str, secret: &str, root: &std::path::Path) -> Res<String> {
+    let server = server.trim().trim_matches('/').trim();
+    let share = share.trim().trim_matches('/').trim();
+    if server.is_empty() || share.is_empty() { return Err("Enter the server address and share path".into()) }
+    let safe = |s: &str| s.chars().map(|c| if c.is_ascii_alphanumeric() || "-_.".contains(c) { c } else { '_' }).collect::<String>();
+    let mount_dir = root.join("mounts").join(format!("{}_{}_{}", safe(kind), safe(server), safe(&share.replace('/', "_"))));
+    std::fs::create_dir_all(&mount_dir)?;
+
+    let already = Command::new("mount").output().ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).contains(&*mount_dir.to_string_lossy()))
+        .unwrap_or(false);
+    if !already {
+        let out = match kind {
+            "smb" => {
+                let enc = |v: &str| v.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
+                let auth = if user.is_empty() { String::new() } else if secret.is_empty() { format!("{}@", enc(user)) } else { format!("{}:{}@", enc(user), enc(secret)) };
+                let spec = format!("//{auth}{server}/{share}");
+                if cfg!(target_os = "macos") {
+                    Command::new("mount_smbfs").arg(&spec).arg(&mount_dir).output()
+                } else {
+                    let opts = format!("username={},password={},iocharset=utf8,vers=3.0", user.replace(',', "%2C"), secret.replace(',', "%2C"));
+                    Command::new("mount").args(["-t", "cifs", &format!("//{server}/{share}"), &mount_dir.to_string_lossy(), "-o", &opts]).output()
+                }
+            }
+            "nfs" => {
+                let export = if share.starts_with('/') { share.to_string() } else { format!("/{share}") };
+                let spec = format!("{server}:{export}");
+                Command::new("mount").args(["-t", "nfs", &spec, &mount_dir.to_string_lossy()]).output()
+            }
+            _ => return Err("Unknown connection type".into()),
+        }.map_err(|e| format!("Could not mount share: {e}"))?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            let err = if err.is_empty() { String::from_utf8_lossy(&out.stdout).trim().to_string() } else { err };
+            if !err.to_lowercase().contains("already mounted") {
+                return Err(if err.is_empty() { "Could not connect to the share. Check the address/share and that this system can mount it.".into() }
+                    else { format!("Could not connect: {err}") }.into());
+            }
+        }
+    }
+    if !mount_dir.is_dir() { return Err("The share did not mount".into()) }
+    std::fs::read_dir(&mount_dir).map_err(|_| "The share mounted but could not be read")?;
+    full_folder(&mount_dir.to_string_lossy())
 }
 
 fn set_name(db: &Connection, source: &str, a: &Value) -> Res<()> {
@@ -1405,6 +1450,34 @@ fn handle(mut req: Request, db: &Db, cfg: &Config) -> Res<()> {
                         "bytes": bytes, "lan": cfg.lan, "port": cfg.port }))
                 }
                 "test_folder" => { full_folder(&field("path"))?; Ok(json!({})) }
+                "connect_share" => {
+                    let kind = field("kind");
+                    let server = field("server");
+                    let share = field("share");
+                    let user = args["user"].as_str().unwrap_or("").to_string();
+                    let secret = args["secret"].as_str().unwrap_or("").to_string();
+                    let name = args["name"].as_str().unwrap_or("Network share").trim().to_string();
+                    let save = args["save"].as_bool().unwrap_or(false);
+                    let old_path = args["old"].as_str().unwrap_or("").to_string();
+                    let mount = mount_network_share(&kind, &server, &share, &user, &secret, &data_root(&cfg.db_path))?;
+                    if save {
+                        let db = lock();
+                        if !users::enabled(&db, "Filesystem (remote share)")? && !users::enabled(&db, "Filesystem (local disk)")? {
+                            return Err("Add a Filesystem music provider first".into());
+                        }
+                        let full = full_folder(&mount)?;
+                        if !old_path.is_empty() && old_path != full {
+                            forget(&db, &old_path)?;
+                            db.execute("DELETE FROM folders WHERE path=?", [&old_path])?;
+                            lib::prune(&db)?;
+                        }
+                        db.execute("INSERT OR IGNORE INTO folders VALUES(?)", [&full])?;
+                        set_name(&db, &full, &json!({"name": name, "type":"share"}))?;
+                        drop(db);
+                        lib::start_scan(cfg.db_path.clone());
+                    }
+                    Ok(json!({"path": mount}))
+                }
                 "test_remote" => {
                     let remote = from_form(&lock(), &args)?;
                     providers::test(&remote)?;

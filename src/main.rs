@@ -1450,6 +1450,13 @@ fn handle(mut req: Request, db: &Db, cfg: &Config) -> Res<()> {
                         "bytes": bytes, "lan": cfg.lan, "port": cfg.port }))
                 }
                 "test_folder" => { full_folder(&field("path"))?; Ok(json!({})) }
+                "plex_auth_start" => providers::plex_pin_start(),
+                "plex_auth_check" => {
+                    let id = args["id"].as_i64().ok_or("Missing Plex sign-in id")?;
+                    let code = field("code");
+                    let client = field("client");
+                    providers::plex_pin_check(id, &code, &client)
+                }
                 "connect_share" => {
                     let kind = field("kind");
                     let server = field("server");

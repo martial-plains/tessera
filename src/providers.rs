@@ -425,6 +425,69 @@ pub fn test(r: &Remote) -> Res<()> {
 
 pub fn same_server(a: &str, b: &str) -> bool { origin(a) == origin(b) }
 
+fn plex_headers(r: ureq::Request, client: &str) -> ureq::Request {
+    r.set("Accept", "application/json")
+     .set("X-Plex-Product", "Tessera")
+     .set("X-Plex-Client-Identifier", client)
+     .set("X-Plex-Version", env!("CARGO_PKG_VERSION"))
+     .set("X-Plex-Platform", std::env::consts::OS)
+     .set("X-Plex-Device", "Tessera")
+}
+
+pub fn plex_pin_start() -> Res<Value> {
+    let mut bytes = [0u8; 16];
+    getrandom::getrandom(&mut bytes).map_err(|_| "Could not create a Plex sign-in id")?;
+    let client: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    let req = plex_headers(agent().post("https://plex.tv/api/v2/pins?strong=true"), &client);
+    let v: Value = req.call().map_err(|e| format!("Could not contact Plex: {e}"))?.into_json()?;
+    let id = v["id"].as_i64().ok_or("Plex did not return a sign-in id")?;
+    let code = v["code"].as_str().ok_or("Plex did not return a sign-in code")?.to_string();
+    let auth_url = format!(
+        "https://app.plex.tv/auth#?clientID={client}&code={code}&context%5Bdevice%5D%5Bproduct%5D=Tessera&context%5Bdevice%5D%5Bplatform%5D=Web&context%5Bdevice%5D%5Bdevice%5D=Tessera"
+    );
+    Ok(json!({ "id": id, "code": code, "client": client, "url": auth_url }))
+}
+
+pub fn plex_pin_check(id: i64, code: &str, client: &str) -> Res<Value> {
+    let req = plex_headers(agent().get(&format!("https://plex.tv/api/v2/pins/{id}")), client).query("code", code);
+    let v: Value = req.call().map_err(|e| format!("Could not contact Plex: {e}"))?.into_json()?;
+    let token = v["authToken"].as_str().unwrap_or("").trim().to_string();
+    if token.is_empty() { return Ok(json!({ "done": false })); }
+    let servers = plex_resources(&token, client).unwrap_or_default();
+    Ok(json!({ "done": true, "token": token, "servers": servers }))
+}
+
+fn plex_resources(token: &str, client: &str) -> Res<Vec<Value>> {
+    let req = plex_headers(agent().get("https://plex.tv/api/v2/resources"), client)
+        .query("includeHttps", "1").query("includeRelay", "0").query("includeIPv6", "1")
+        .set("X-Plex-Token", token);
+    let list: Vec<Value> = req.call()?.into_json()?;
+    let mut out = Vec::new();
+    for item in list {
+        let provides = item["provides"].as_str().unwrap_or("");
+        if !provides.split(',').any(|p| p.trim() == "server") { continue; }
+        let name = item["name"].as_str().unwrap_or("Plex server").to_string();
+        let owned = item["owned"].as_bool().unwrap_or(false);
+        let mut conns: Vec<Value> = Vec::new();
+        if let Some(arr) = item["connections"].as_array() {
+            for c in arr {
+                let uri = c["uri"].as_str().unwrap_or("").to_string();
+                if uri.is_empty() { continue; }
+                let local = c["local"].as_bool().unwrap_or(false);
+                let relay = c["relay"].as_bool().unwrap_or(false);
+                if relay { continue; }
+                conns.push(json!({ "uri": uri, "local": local }));
+            }
+        }
+        // prefer local non-relay, then https, then others
+        conns.sort_by_key(|c| (if c["local"].as_bool()==Some(true) { 0 } else { 1 }, if c["uri"].as_str().unwrap_or("").starts_with("https") { 0 } else { 1 }));
+        if !conns.is_empty() {
+            out.push(json!({ "name": name, "owned": owned, "connections": conns, "best": conns[0]["uri"].as_str().unwrap_or("") }));
+        }
+    }
+    Ok(out)
+}
+
 pub fn bandcamp_address() -> String {
     format!("{}/api/subsonic", service("bandcamp.com"))
 }

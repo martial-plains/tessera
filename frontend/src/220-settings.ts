@@ -157,12 +157,42 @@ function musicForm(type,now){
   if(type==='plex'){
     const url=input('Plex server address','http://192.168.1.10:32400',(r?.url||'').replace(/\/$/,''));
     const secret=input('Plex token (X-Plex-Token)',saved||'Paste your Plex token','',true);
-    const help=el('p',{className:'dim',textContent:'Find it in Plex: open a media item XML and copy X-Plex-Token, or use a Plex token from your account. The server address must be reachable from Tessera.'});
+    const help=el('p',{className:'dim',textContent:'Sign in with Plex to fill the token automatically, or paste a token manually. Pick the server address Tessera can reach.'});
+    const status=el('p',{className:'dim'});
+    const serversBox=el('div',{className:'fields'});
+    let poll=0;
+    const stop=()=>{if(poll){clearInterval(poll);poll=0}};
     const values=()=>({id:r?.id,kind:t.provider,url:url.value,user:'',secret:secret.value,name:name.value});
-    form(title,back,t.icon,t.about,[name,url,secret,help],{saveText,
+    const signIn=async()=>{
+      stop(); status.textContent='Contacting Plex…'; serversBox.replaceChildren();
+      const d=await api('plex_auth_start',{});
+      if(!d){status.textContent='Could not start Plex sign-in.';return}
+      status.replaceChildren('Open Plex and approve access: ',el('a',{href:d.url,target:'_blank',rel:'noopener',textContent:'Sign in with Plex'}),el('span',{textContent:' (waiting…)'}));
+      window.open(d.url,'_blank','noopener');
+      poll=setInterval(async()=>{
+        const c=await api('plex_auth_check',{id:d.id,code:d.code,client:d.client});
+        if(!c) return;
+        if(!c.done) return;
+        stop();
+        secret.value=c.token||secret.value;
+        const servers=(c.servers||[]);
+        if(!servers.length){status.textContent='Signed in. No Plex servers were found for this account; enter the server address manually.';return}
+        status.textContent='Signed in. Choose a server:';
+        serversBox.replaceChildren(...servers.map((srv,i)=>{
+          const b=el('button',{type:'button',className:'item',onclick:()=>{
+            url.value=srv.best||srv.connections?.[0]?.uri||url.value;
+            if(!name.value.trim()) name.value=srv.name||name.value;
+            status.textContent='Selected '+(srv.name||'server')+'. You can test the connection now.';
+          }},icon('server'),el('span',{className:'grow'},el('span',{textContent:srv.name||'Plex server'}),el('small',{className:'dim',textContent:(srv.connections||[]).map(x=>x.uri).join(' • ')||'No direct address'})));
+          return b;
+        }));
+      },2000);
+      setTimeout(()=>{if(poll){stop(); if(status.textContent.includes('waiting')) status.textContent='Plex sign-in timed out. Try again or paste a token manually.'}},120000);
+    };
+    form(title,back,t.icon,'Connect to Plex. Use “Sign in with Plex” to authorize Tessera, then pick your server.',[name,url,secret,el('div',{className:'bar'},btn('Sign in with Plex',signIn)),status,serversBox,help],{saveText,
       test:['Test connection',async()=>{toast('Checking…',true);if(await api('test_remote',values()))toast('It works')}],
-      save:async()=>await enable()&&act(now?'update_remote':'add_remote',values()),
-      more:now?btn('Update songs',()=>{shut();act('sync_remotes')}):null,remove:now?remove('remove_remote',{id:r.id}):null});
+      save:async()=>{stop();return await enable()&&act(now?'update_remote':'add_remote',values())},
+      more:now?btn('Update songs',()=>{stop();shut();act('sync_remotes')}):null,remove:now?()=>{stop(); if(confirm('Remove '+title+' from the Collection? Your files are not deleted.')){shut();act('remove_remote',{id:r.id})}}:null});
     return;
   }
   const keyOnly=false,server=type==='subsonic';

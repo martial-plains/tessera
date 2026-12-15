@@ -102,18 +102,30 @@ fn mount_network_share(kind: &str, server: &str, share: &str, user: &str, secret
                     let gid = Command::new("id").arg("-g").output().ok().and_then(|o| String::from_utf8(o.stdout).ok()).unwrap_or_default().trim().to_string();
                     let uid = if uid.is_empty() { "0".to_string() } else { uid };
                     let gid = if gid.is_empty() { "0".to_string() } else { gid };
-                    let user_opt = if user.is_empty() { "guest".to_string() } else { format!("username={}", user.replace(',', "%2C")) };
-                    let base = format!("{user_opt},iocharset=utf8");
+
+                    let cred_path = root.join("mounts").join(format!(".cred_{}_{}", safe(server), safe(&share.replace('/', "_"))));
+                    let has_creds = !user.is_empty() || !secret.is_empty();
+                    if has_creds {
+                        let _ = std::fs::write(&cred_path, format!("username={}\npassword={}\ndomain=\n", user.replace('\n', ""), secret.replace('\n', "")));
+                        #[cfg(unix)]
+                        {
+                            use std::os::unix::fs::PermissionsExt;
+                            let _ = std::fs::set_permissions(&cred_path, std::fs::Permissions::from_mode(0o600));
+                        }
+                    }
+                    let base = if has_creds {
+                        format!("credentials={},iocharset=utf8", cred_path.to_string_lossy().replace(',', "%2C"))
+                    } else {
+                        "guest,iocharset=utf8".to_string()
+                    };
                     let run = |opts: &str| {
                         let mut cmd = Command::new("mount");
                         cmd.args(["-t", "cifs", &format!("//{server}/{share}"), &mount_dir.to_string_lossy(), "-o", opts]);
-                        cmd.env("PASSWD", secret);
                         let out = cmd.output();
                         match out {
                             Err(_) => {
                                 let mut c2 = Command::new("mount.cifs");
                                 c2.args([&format!("//{server}/{share}"), &mount_dir.to_string_lossy().into_owned(), "-o", opts]);
-                                c2.env("PASSWD", secret);
                                 c2.output()
                             }
                             other => other,

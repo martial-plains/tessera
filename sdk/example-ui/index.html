@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Tessera</title>
+<style>
+:root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}
+body{margin:0;padding:16px;max-width:720px;margin-inline:auto}
+input,button{font:inherit;padding:8px 12px;margin:4px 0;border-radius:8px;border:1px solid #8886}
+input{width:100%;box-sizing:border-box}
+li{padding:8px 0;border-bottom:1px solid #8883;cursor:pointer;list-style:none}li:hover{color:#0a63d8}
+ul{padding:0}audio{width:100%;position:sticky;bottom:0}
+</style></head><body>
+<h1>My Tessera</h1>
+<form id="login"><input id="u" placeholder="Username" autocomplete="username"><input id="p" type="password" placeholder="Password" autocomplete="current-password"><button>Sign in</button> <span id="err"></span></form>
+<div id="app" hidden><input id="q" type="search" placeholder="Search your songs"><ul id="list"></ul><audio id="au" controls></audio></div>
+<script>
+// A complete custom UI in one file. Drop it in the "ui" folder next to crate.db and open Tessera.
+// It runs on the same address as the server, so every call is a plain relative URL.
+let token=localStorage.getItem('my-tessera-token')||'',songs=[];
+const $=s=>document.querySelector(s);
+const call=async(a,args)=>{
+  const r=await fetch('/api/v1/'+a,{method:args?'POST':'GET',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:args?JSON.stringify(args):undefined});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j};
+const show=()=>{const f=$('#q').value.toLowerCase(),ul=$('#list');ul.replaceChildren();
+  for(const s of songs.filter(s=>(s.title+' '+s.artist).toLowerCase().includes(f)).slice(0,200)){
+    const li=document.createElement('li');li.textContent=s.title+' · '+s.artist;
+    li.onclick=()=>{$('#au').src='/audio/'+s.id+'?access_token='+encodeURIComponent(token);$('#au').play()};ul.append(li)}};
+async function start(){
+  try{songs=(await call('state')).songs;$('#login').hidden=true;$('#app').hidden=false;show()}
+  catch(e){token='';localStorage.removeItem('my-tessera-token');$('#login').hidden=false;$('#app').hidden=true}}
+$('#login').onsubmit=async e=>{e.preventDefault();
+  try{token=(await call('app_login',{username:$('#u').value,password:$('#p').value,name:'My custom page'})).token;
+    localStorage.setItem('my-tessera-token',token);start()}catch(x){$('#err').textContent=x.message}};
+$('#q').oninput=show;
+if(token)start();
+</script></body></html>

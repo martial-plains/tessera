@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "build": "deno run -A tools/build.ts build",
+    "check": "deno run -A tools/build.ts check",
+    "watch": "deno run -A tools/build.ts watch",
+    "typecheck": "deno run -A tools/typecheck.ts",
+    "openapi": "deno run -A tools/openapi.ts"
+  },
+  "nodeModulesDir": "none"
+}

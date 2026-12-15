@@ -1,0 +1,9 @@
+{
+  "name": "JSON song list",
+  "version": "1.0",
+  "author": "Tessera",
+  "run": "run.py",
+  "settings": [
+    { "key": "list", "label": "Address of the song list", "placeholder": "https://example.com/songs.json" }
+  ]
+}

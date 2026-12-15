@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Tessera</title>
+<link rel="manifest" href="/manifest.json" crossorigin="use-credentials">
+<style>
+/*@CSS@*/
+</style>
+
+<div class="wash" id="washA"></div><div class="wash" id="washB"></div>
+<div id="gate" hidden></div>
+<div id="app" hidden>
+  <nav id="side" class="glass" aria-label="Main"></nav>
+  <main><div class="inner"><div id="head"></div><div id="view"></div></div></main>
+</div>
+<div id="mini" class="glass" hidden></div>
+<nav id="tabs" class="glass" aria-label="Main"></nav>
+<button id="round" class="glass" aria-label="Search"></button>
+
+<section id="now" class="closed" aria-label="Now playing">
+  <div class="wash" id="washC"></div>
+  <div id="nowtop"><button class="icon" id="close" aria-label="Close player"></button><button class="icon chrome-hide" id="fsbtn" aria-label="Fullscreen"></button></div>
+  <div id="stage">
+    <div id="left">
+      <div id="cover"><canvas id="viz" aria-hidden="true"></canvas><div id="pic" role="button" tabindex="0" aria-label="Open fullscreen player"></div><video id="va" playsinline></video><video id="vb" playsinline></video><video id="vc" playsinline></video></div>
+      <div id="titles"><b id="title"></b><span class="dim" id="artist"></span><br><span class="dim" id="quality"></span><button class="icon" id="dots" aria-label="More options"></button></div>
+      <div id="seek"><input type="range" id="range" min="0" max="1000" value="0" aria-label="Position"><canvas id="wave" aria-label="Waveform. Drag to move through the song."></canvas><div id="times"><span id="at">0:00</span><span id="xfBadge" class="dim" aria-live="polite"></span><span id="len">0:00</span></div></div>
+      <div class="controls" id="transport"></div>
+      <div id="vol" class="more"></div>
+      <div class="controls" id="extras"></div>
+    </div>
+    <div id="side2" class="glass" hidden><div id="lines"></div></div>
+  </div>
+</section>
+<div id="toast" class="glass" role="status" hidden></div>
+<div id="shade" hidden><div id="sheet" class="glass" role="dialog" aria-modal="true"></div></div>
+
+<script>
+/*@JS@*/
+</script>
+</html>

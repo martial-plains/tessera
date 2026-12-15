@@ -1,0 +1,22 @@
+/target
+/node_modules
+/test-results
+/playwright-report
+.DS_Store
+
+# Local runtime data
+*.db
+*.db-*
+*.db.key
+/backups
+/config.local.yaml
+.env
+.env.*
+
+# Android signing/build artifacts (keep local, do not publish)
+android/personal.keystore
+android/*.apk
+
+# Python
+__pycache__/
+*.pyc

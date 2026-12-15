@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tessera API</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#17181c;--dim:#565b67;--card:#fff;--line:#e3e5ea;--accent:#0a63d8;--code:#eef0f4;--good:#1a7f45;--warn:#a05a00}
+@media(prefers-color-scheme:dark){:root{--bg:#121316;--fg:#eceef2;--dim:#9aa0ac;--card:#1b1d22;--line:#2b2e35;--accent:#6aa6ff;--code:#24272e;--good:#58c283;--warn:#e0a24a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:920px;margin:0 auto;padding:24px 18px 80px}
+h1{font-size:28px;margin:8px 0}h2{font-size:20px;margin:34px 0 10px}p{margin:8px 0}a{color:var(--accent)}
+code,pre{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);border-radius:6px}code{padding:1px 5px}
+pre{padding:12px 14px;overflow:auto;position:relative}
+.intro p{color:var(--dim)}.intro strong{color:var(--fg)}
+#q{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit;margin:16px 0 4px}
+.op{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 0}
+.op summary{cursor:pointer;list-style:none;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.op summary::-webkit-details-marker{display:none}
+.m{font:600 11px ui-monospace,monospace;padding:2px 7px;border-radius:5px;color:#fff;min-width:46px;text-align:center}.GET{background:#2a7de1}.POST{background:#2f9e5b}
+.path{font:13px ui-monospace,monospace;overflow-wrap:anywhere}.sum{color:var(--dim);font-size:13px;flex:1 1 220px}
+.tag{font-size:11px;border-radius:99px;padding:1px 8px;border:1px solid var(--line);color:var(--dim)}.tag.stable{color:var(--good);border-color:var(--good)}.tag.admin{color:var(--warn);border-color:var(--warn)}
+.body{padding:2px 14px 14px;border-top:1px solid var(--line)}
+table{border-collapse:collapse;margin:8px 0;font-size:13px}td,th{padding:3px 14px 3px 0;text-align:left;vertical-align:top}th{color:var(--dim);font-weight:500}
+button.copy{position:absolute;top:6px;right:6px;font:12px system-ui;padding:2px 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+.count{color:var(--dim);font-size:13px}
+</style></head><body><main>
+<h1>Tessera API</h1>
+<div class="intro" id="intro"></div>
+<h2>Quick start</h2>
+<pre id="qs"></pre>
+<input id="q" type="search" placeholder="Filter, for example favourite, playlist or audio" aria-label="Filter calls" autocomplete="off">
+<div class="count" id="count"></div>
+<div id="list"></div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const base=location.origin;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const md=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\n\n/g,'</p><p>');
+fetch('/api/v1/openapi.json').then(r=>r.json()).then(spec=>{
+  document.title='Tessera API '+spec.info.version;
+  $('#intro').innerHTML='<p>'+md(spec.info.description)+'</p><p>Server version '+esc(spec.info['x-server-version'])+'. The machine-readable spec is <a href="/api/v1/openapi.json">/api/v1/openapi.json</a>: feed it to an OpenAPI generator to get a client in Kotlin, Swift, C#, Dart and many more.</p>';
+  $('#qs').textContent=
+`# 1. Make a token in Tessera: Settings > Connected apps. Or sign in from your app:
+curl -X POST ${base}/api/v1/app_login -H 'Content-Type: application/json' \\
+  -d '{"username":"alex","password":"…","name":"My app"}'
+
+# 2. Use it
+curl ${base}/api/v1/state -H 'Authorization: Bearer tsr_…'
+
+# 3. Play a song (it supports Range, so seeking works)
+curl -o song.mp3 '${base}/audio/42?access_token=tsr_…'
+
+# 4. Change something
+curl -X POST ${base}/api/v1/favourite -H 'Authorization: Bearer tsr_…' \\
+  -H 'Content-Type: application/json' -d '{"id":42,"value":true}'`;
+  const ops=[];
+  for(const [path,item] of Object.entries(spec.paths))for(const [method,op] of Object.entries(item))ops.push({path,method:method.toUpperCase(),op});
+  const tags=spec.tags.map(t=>t.name);
+  const draw=()=>{
+    const f=$('#q').value.trim().toLowerCase(),box=$('#list');box.replaceChildren();let n=0;
+    for(const tag of tags){
+      const mine=ops.filter(o=>o.op.tags[0]===tag&&(!f||(o.path+' '+o.op.summary+' '+o.op.description).toLowerCase().includes(f)));
+      if(!mine.length)continue;n+=mine.length;
+      const h=document.createElement('h2');h.textContent=tag;box.append(h);
+      for(const {path,method,op} of mine){
+        const d=document.createElement('details');d.className='op';
+        const url=path.replace('/api/','/api/v1/').replace(/^\/api\/v1\/v1\//,'/api/v1/');
+        const props=op.requestBody?.content?.['application/json']?.schema?.properties||{};
+        const params=op.parameters||[];
+        const rows=[...params.map(p=>[p.name,p.in==='path'?'in the address':'header',p.schema?.type||'']),...Object.entries(props).map(([k,v])=>[k,'in the JSON body',v.type||'any'])];
+        const auth=op.security&&op.security.length===0?'no token needed':'token needed';
+        const curl=method==='GET'?`curl '${base}${url}' -H 'Authorization: Bearer tsr_…'`:`curl -X POST ${base}${url} -H 'Authorization: Bearer tsr_…' \\\n  -H 'Content-Type: application/json' -d '{${Object.keys(props).map(k=>`"${k}":…`).join(',')}}'`;
+        d.innerHTML=`<summary><span class="m ${method}">${method}</span><span class="path">${esc(path)}</span><span class="sum">${esc(op.summary)}</span>`+
+          `<span class="tag ${op['x-stability']==='stable'?'stable':''}">${esc(op['x-stability']||'')}</span>${tag==='Admin'?'<span class="tag admin">admin</span>':''}</summary>`+
+          `<div class="body"><p>${md(op.description||'')}</p><p class="count">${auth}</p>`+(rows.length?`<table><tr><th>Name</th><th>Where</th><th>Type</th></tr>${rows.map(r=>'<tr><td><code>'+esc(r[0])+'</code></td><td>'+r[1]+'</td><td>'+esc(r[2])+'</td></tr>').join('')}</table>`:'')+
+          `<pre>${esc(curl)}<button class="copy" type="button">Copy</button></pre></div>`;
+        d.querySelector('.copy').onclick=e=>{navigator.clipboard?.writeText(curl);e.target.textContent='Copied';setTimeout(()=>e.target.textContent='Copy',1200)};
+        box.append(d);
+      }
+    }
+    $('#count').textContent=n+' calls';
+  };
+  $('#q').oninput=draw;draw();
+}).catch(()=>{$('#intro').textContent='Could not load the API description.'});
+</script></body></html>

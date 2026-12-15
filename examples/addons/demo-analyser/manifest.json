@@ -1,0 +1,8 @@
+{
+  "name": "Demo analyser",
+  "version": "1.0",
+  "author": "Tessera",
+  "run": "run.py",
+  "provides": ["analysis"],
+  "settings": []
+}

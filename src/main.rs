@@ -98,8 +98,34 @@ fn mount_network_share(kind: &str, server: &str, share: &str, user: &str, secret
                 if cfg!(target_os = "macos") {
                     Command::new("mount_smbfs").arg(&spec).arg(&mount_dir).output()
                 } else {
-                    let opts = format!("username={},password={},iocharset=utf8,vers=3.0", user.replace(',', "%2C"), secret.replace(',', "%2C"));
-                    Command::new("mount").args(["-t", "cifs", &format!("//{server}/{share}"), &mount_dir.to_string_lossy(), "-o", &opts]).output()
+                    let uid = Command::new("id").arg("-u").output().ok().and_then(|o| String::from_utf8(o.stdout).ok()).unwrap_or_default().trim().to_string();
+                    let gid = Command::new("id").arg("-g").output().ok().and_then(|o| String::from_utf8(o.stdout).ok()).unwrap_or_default().trim().to_string();
+                    let uid = if uid.is_empty() { "0".to_string() } else { uid };
+                    let gid = if gid.is_empty() { "0".to_string() } else { gid };
+                    let user_opt = if user.is_empty() { "guest".to_string() } else { format!("username={}", user.replace(',', "%2C")) };
+                    let base = format!("{user_opt},iocharset=utf8");
+                    let run = |opts: &str| {
+                        let mut cmd = Command::new("mount");
+                        cmd.args(["-t", "cifs", &format!("//{server}/{share}"), &mount_dir.to_string_lossy(), "-o", opts]);
+                        cmd.env("PASSWD", secret);
+                        cmd.output()
+                    };
+                    let attempts = [
+                        format!("{base},vers=3.0,uid={uid},gid={gid},file_mode=0777,dir_mode=0777,noperm"),
+                        format!("{base},vers=3.0,sec=ntlmssp,uid={uid},gid={gid},file_mode=0777,dir_mode=0777,noperm"),
+                        format!("{base},vers=2.1,uid={uid},gid={gid},file_mode=0777,dir_mode=0777,noperm"),
+                        format!("{base},vers=1.0,sec=ntlm,uid={uid},gid={gid},file_mode=0777,dir_mode=0777,noperm"),
+                        format!("{base},vers=3.0,uid={uid},gid={gid},noperm"),
+                        format!("{base},vers=3.0"),
+                    ];
+                    let mut last = run(&attempts[0]);
+                    for opts in attempts.iter().skip(1) {
+                        match &last {
+                            Ok(o) if !o.status.success() => last = run(opts),
+                            _ => break,
+                        }
+                    }
+                    last
                 }
             }
             "nfs" => {

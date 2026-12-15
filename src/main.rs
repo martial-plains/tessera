@@ -108,7 +108,16 @@ fn mount_network_share(kind: &str, server: &str, share: &str, user: &str, secret
                         let mut cmd = Command::new("mount");
                         cmd.args(["-t", "cifs", &format!("//{server}/{share}"), &mount_dir.to_string_lossy(), "-o", opts]);
                         cmd.env("PASSWD", secret);
-                        cmd.output()
+                        let out = cmd.output();
+                        match out {
+                            Err(_) => {
+                                let mut c2 = Command::new("mount.cifs");
+                                c2.args([&format!("//{server}/{share}"), &mount_dir.to_string_lossy().into_owned(), "-o", opts]);
+                                c2.env("PASSWD", secret);
+                                c2.output()
+                            }
+                            other => other,
+                        }
                     };
                     let attempts = [
                         format!("{base},vers=3.0,uid={uid},gid={gid},file_mode=0777,dir_mode=0777,noperm"),
@@ -139,8 +148,14 @@ fn mount_network_share(kind: &str, server: &str, share: &str, user: &str, secret
             let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
             let err = if err.is_empty() { String::from_utf8_lossy(&out.stdout).trim().to_string() } else { err };
             if !err.to_lowercase().contains("already mounted") {
+                let lower = err.to_lowercase();
+                let hint = if lower.contains("permission denied") || lower.contains("operation not permitted") {
+                    " Check username/password, and that Tessera has permission to mount shares (in Docker/Home Assistant it may need privileged access; otherwise mount the share on the host and use \"Folder already mounted on this computer\")."
+                } else if lower.contains("no such file or directory") {
+                    " Check the share name/path."
+                } else { "" };
                 return Err(if err.is_empty() { "Could not connect to the share. Check the address/share and that this system can mount it.".into() }
-                    else { format!("Could not connect: {err}") }.into());
+                    else { format!("Could not connect: {err}.{hint}") }.into());
             }
         }
     }

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   width="1024" height="1024" viewBox="0 0 1024 1024" version="1.1" id="svg-tessera-icon"
+   inkscape:version="1.3 (0e150ed, 2023-07-21)" sodipodi:docname="tessera-icon.svg">
+  <title id="title1">Tessera</title>
+  <desc id="desc1">An eighth note built from rounded mosaic tiles on a black background. One tile has come loose from the mosaic.</desc>
+  <sodipodi:namedview id="namedview1" pagecolor="#ffffff" bordercolor="#666666" borderopacity="1.0"
+     inkscape:showpageshadow="2" inkscape:pageopacity="0.0" inkscape:pagecheckerboard="0" inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="px" inkscape:zoom="0.7" inkscape:cx="512" inkscape:cy="512"
+     inkscape:window-width="1440" inkscape:window-height="900" inkscape:window-x="0" inkscape:window-y="0"
+     inkscape:window-maximized="1" inkscape:current-layer="layer-tiles" showgrid="false"/>
+  <defs id="defs1">
+    <linearGradient id="bgFill" x1="140" y1="0" x2="884" y2="1024" gradientUnits="userSpaceOnUse" inkscape:collect="always">
+      <stop offset="0" style="stop-color:#242424;stop-opacity:1" id="bg-stop-0"/>
+      <stop offset="1" style="stop-color:#060606;stop-opacity:1" id="bg-stop-1"/>
+    </linearGradient>
+    <linearGradient id="noteFill" x1="150" y1="874" x2="874" y2="150" gradientUnits="userSpaceOnUse" inkscape:collect="always">
+      <stop offset="0" style="stop-color:#ffffff;stop-opacity:1" id="note-stop-0"/>
+      <stop offset="0.55" style="stop-color:#ececec;stop-opacity:1" id="note-stop-1"/>
+      <stop offset="1" style="stop-color:#c4c4c4;stop-opacity:1" id="note-stop-2"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="330" cy="760" r="520" gradientUnits="userSpaceOnUse" inkscape:collect="always">
+      <stop offset="0" style="stop-color:#ffffff;stop-opacity:0.10" id="glow-stop-0"/>
+      <stop offset="1" style="stop-color:#ffffff;stop-opacity:0" id="glow-stop-1"/>
+    </radialGradient>
+  </defs>
+  <g inkscape:groupmode="layer" id="layer-background" inkscape:label="Background">
+    <rect id="background" x="0" y="0" width="1024" height="1024" rx="224" ry="224" style="fill:url(#bgFill);stroke:none"/>
+    <rect id="glow-wash" x="0" y="0" width="1024" height="1024" rx="224" ry="224" style="fill:url(#glow);stroke:none"/>
+  </g>
+  <g inkscape:groupmode="layer" id="layer-mosaic" inkscape:label="Mosaic (empty tiles)">
+      <path id="tile-0-0" d="M 184.00,150.00 H 240.00 A 34,34 0 0 1 274.00,184.00 V 240.00 A 34,34 0 0 1 240.00,274.00 H 184.00 A 34,34 0 0 1 150.00,240.00 V 184.00 A 34,34 0 0 1 184.00,150.00 Z" style="fill:#ffffff;fill-opacity:0.055;stroke:#ffffff;stroke-opacity:0.08;stroke-width:3"/>
+      <path id="tile-1-0" d="M 334.00,150.00 H 390.00 A 34,34 0 0 1 424.00,184.00 V 240.00 A 34,34 0 0 1 390.00,274.00 H 334.00 A 34,34 0 0 1 300.00,240.00 V 184.00 A 34,34 0 0 1 334.00,150.00 Z" style="fill:#ffffff;fill-opacity:0.055;stroke:#ffffff;stroke-opacity:0.08;stroke-width:3"/>
+      <path id="tile-4-0" d="M 784.00,150.00 H 840.00 A 34,34 0 0 1 874.00,184.00 V 240.00 A 34,34 0 0 1 840.00,274.00 H 784.00 A 34,34 0 0 1 750.00,240.00 V 184.00 A 34,34 0 0 1 784.00,150.00 Z" style="fill:#ffffff;fill-opacity:0.055;stroke:#ffffff;stroke-opacity:0.08;stroke-width:3"/>
+      <path id="tile-0-1" d="M 184.00,300.00 H 240.00 A 34,34 0 0 1 274.00,334.00 V 390.00 A 34,34 0 0 1 240.00,424.00 H 184.00 A 34,34 0 0 1 150.00,390.00 V 334.00 A 34,34 0 0 1 184.00,300.00 Z" style="fill:#ffffff;fill-opacity:0.055;stroke:#ffffff;stroke-opacity:0.08;stroke-width:3"/>
+      <path id="tile-1-1" d="M 334.00,300.00 H 390.00 A 34,34 0 0 1 424.00,334.00 V 390.00 A 34,34 0 0 1 390.00,424.00 H 334.00 A 34,34 0 0 1 300.00,390.00 V 334.00 A 34,34 0 0 1 334.00,300.00 Z" style="fill:#ffffff;fill-opacity:0.055;stroke:#ffffff;stroke-opacity:0.08;stroke-width:3"/>
+      <path id="tile-3-1" d="M 634.00,300.00 H 690.00 A 34,34 0 0 1 724.00,334.00 V 390.00 A 34,34 0 0 1 690.00,424.00 H 634.00 A 34,34 0 0 1 600.00,390.00 V 334.00 A 34,34 0 0 1 634.00,300.00 Z" style="fill:#ffffff;fill-opacity:0.055;stroke:#ffffff;stroke-opacity:0.08;stroke-width:3"/>
+      <path id="tile-0-2" d="M 184.00,450.00 H 240.00 A 34,34 0 0 1 274.00,484.00 V 540.00 A 34,34 0 0 1 240.00,574.00 H 184.00 A 34,34 0 0 1 150.00,540.00 V 484.00 A 34,34 0 0 1 184.00,450.00 Z" style="fill:#ffffff;fill-opacity:0.055;stroke:#ffffff;stroke-opacity:0.08;stroke-width:3"/>
+      <path id="tile-1-2" d="M 334.00,450.00 H 390.00 A 34,34 0 0 1 424.00,484.00 V 540.00 A 34,34 0 0 1 390.00,574.00 H 334.00 A 34,34 0 0 1 300.00,540.00 V 484.00 A 34,34 0 0 1 334.00,450.00 Z" style="fill:#ffffff;fill-opacity:0.055;stroke:#ffffff;stroke-opacity:0.08;stroke-width:3"/>
+      <path id="tile-3-2" d="M 634.00,450.00 H 690.00 A 34,34 0 0 1 724.00,484.00 V 540.00 A 34,34 0 0 1 690.00,574.00 H 634.00 A 34,34 0 0 1 600.00,540.00 V 484.00 A 34,34 0 0 1 634.00,450.00 Z" style="fill:#ffffff;fill-opacity:0.055;stroke:#ffffff;stroke-opacity:0.08;stroke-width:3"/>
+      <path id="tile-4-2" d="M 784.00,450.00 H 840.00 A 34,34 0 0 1 874.00,484.00 V 540.00 A 34,34 0 0 1 840.00,574.00 H 784.00 A 34,34 0 0 1 750.00,540.00 V 484.00 A 34,34 0 0 1 784.00,450.00 Z" style="fill:#ffffff;fill-opacity:0.055;stroke:#ffffff;stroke-opacity:0.08;stroke-width:3"/>
+      <path id="tile-3-3" d="M 634.00,600.00 H 690.00 A 34,34 0 0 1 724.00,634.00 V 690.00 A 34,34 0 0 1 690.00,724.00 H 634.00 A 34,34 0 0 1 600.00,690.00 V 634.00 A 34,34 0 0 1 634.00,600.00 Z" style="fill:#ffffff;fill-opacity:0.055;stroke:#ffffff;stroke-opacity:0.08;stroke-width:3"/>
+      <path id="tile-4-3" d="M 784.00,600.00 H 840.00 A 34,34 0 0 1 874.00,634.00 V 690.00 A 34,34 0 0 1 840.00,724.00 H 784.00 A 34,34 0 0 1 750.00,690.00 V 634.00 A 34,34 0 0 1 784.00,600.00 Z" style="fill:#ffffff;fill-opacity:0.055;stroke:#ffffff;stroke-opacity:0.08;stroke-width:3"/>
+      <path id="tile-2-4" d="M 484.00,750.00 H 540.00 A 34,34 0 0 1 574.00,784.00 V 840.00 A 34,34 0 0 1 540.00,874.00 H 484.00 A 34,34 0 0 1 450.00,840.00 V 784.00 A 34,34 0 0 1 484.00,750.00 Z" style="fill:#ffffff;fill-opacity:0.055;stroke:#ffffff;stroke-opacity:0.08;stroke-width:3"/>
+      <path id="tile-3-4" d="M 634.00,750.00 H 690.00 A 34,34 0 0 1 724.00,784.00 V 840.00 A 34,34 0 0 1 690.00,874.00 H 634.00 A 34,34 0 0 1 600.00,840.00 V 784.00 A 34,34 0 0 1 634.00,750.00 Z" style="fill:#ffffff;fill-opacity:0.055;stroke:#ffffff;stroke-opacity:0.08;stroke-width:3"/>
+      <path id="tile-4-4" d="M 784.00,750.00 H 840.00 A 34,34 0 0 1 874.00,784.00 V 840.00 A 34,34 0 0 1 840.00,874.00 H 784.00 A 34,34 0 0 1 750.00,840.00 V 784.00 A 34,34 0 0 1 784.00,750.00 Z" style="fill:#ffffff;fill-opacity:0.055;stroke:#ffffff;stroke-opacity:0.08;stroke-width:3"/>
+  </g>
+  <g inkscape:groupmode="layer" id="layer-tiles" inkscape:label="Note (lit tiles)">
+      <path id="tile-2-0" d="M 484.00,150.00 H 540.00 A 34,34 0 0 1 574.00,184.00 V 240.00 A 34,34 0 0 1 540.00,274.00 H 484.00 A 34,34 0 0 1 450.00,240.00 V 184.00 A 34,34 0 0 1 484.00,150.00 Z" style="fill:url(#noteFill);stroke:#ffffff;stroke-opacity:0.9;stroke-width:3"/>
+      <path id="tile-3-0" d="M 634.00,150.00 H 690.00 A 34,34 0 0 1 724.00,184.00 V 240.00 A 34,34 0 0 1 690.00,274.00 H 634.00 A 34,34 0 0 1 600.00,240.00 V 184.00 A 34,34 0 0 1 634.00,150.00 Z" style="fill:url(#noteFill);stroke:#ffffff;stroke-opacity:0.9;stroke-width:3"/>
+      <path id="tile-2-1" d="M 484.00,300.00 H 540.00 A 34,34 0 0 1 574.00,334.00 V 390.00 A 34,34 0 0 1 540.00,424.00 H 484.00 A 34,34 0 0 1 450.00,390.00 V 334.00 A 34,34 0 0 1 484.00,300.00 Z" style="fill:url(#noteFill);stroke:#ffffff;stroke-opacity:0.9;stroke-width:3"/>
+      <path id="tile-4-1" d="M 784.00,300.00 H 840.00 A 34,34 0 0 1 874.00,334.00 V 390.00 A 34,34 0 0 1 840.00,424.00 H 784.00 A 34,34 0 0 1 750.00,390.00 V 334.00 A 34,34 0 0 1 784.00,300.00 Z" style="fill:url(#noteFill);stroke:#ffffff;stroke-opacity:0.9;stroke-width:3" transform="rotate(11 812.00 362.00) translate(14 -10)"/>
+      <path id="tile-2-2" d="M 484.00,450.00 H 540.00 A 34,34 0 0 1 574.00,484.00 V 540.00 A 34,34 0 0 1 540.00,574.00 H 484.00 A 34,34 0 0 1 450.00,540.00 V 484.00 A 34,34 0 0 1 484.00,450.00 Z" style="fill:url(#noteFill);stroke:#ffffff;stroke-opacity:0.9;stroke-width:3"/>
+      <path id="tile-0-3" d="M 210.00,600.00 H 240.00 A 34,34 0 0 1 274.00,634.00 V 690.00 A 34,34 0 0 1 240.00,724.00 H 184.00 A 34,34 0 0 1 150.00,690.00 V 660.00 A 60,60 0 0 1 210.00,600.00 Z" style="fill:url(#noteFill);stroke:#ffffff;stroke-opacity:0.9;stroke-width:3"/>
+      <path id="tile-1-3" d="M 334.00,600.00 H 390.00 A 34,34 0 0 1 424.00,634.00 V 690.00 A 34,34 0 0 1 390.00,724.00 H 334.00 A 34,34 0 0 1 300.00,690.00 V 634.00 A 34,34 0 0 1 334.00,600.00 Z" style="fill:url(#noteFill);stroke:#ffffff;stroke-opacity:0.9;stroke-width:3"/>
+      <path id="tile-2-3" d="M 484.00,600.00 H 540.00 A 34,34 0 0 1 574.00,634.00 V 690.00 A 34,34 0 0 1 540.00,724.00 H 484.00 A 34,34 0 0 1 450.00,690.00 V 634.00 A 34,34 0 0 1 484.00,600.00 Z" style="fill:url(#noteFill);stroke:#ffffff;stroke-opacity:0.9;stroke-width:3"/>
+      <path id="tile-0-4" d="M 184.00,750.00 H 240.00 A 34,34 0 0 1 274.00,784.00 V 840.00 A 34,34 0 0 1 240.00,874.00 H 210.00 A 60,60 0 0 1 150.00,814.00 V 784.00 A 34,34 0 0 1 184.00,750.00 Z" style="fill:url(#noteFill);stroke:#ffffff;stroke-opacity:0.9;stroke-width:3"/>
+      <path id="tile-1-4" d="M 334.00,750.00 H 390.00 A 34,34 0 0 1 424.00,784.00 V 814.00 A 60,60 0 0 1 364.00,874.00 H 334.00 A 34,34 0 0 1 300.00,840.00 V 784.00 A 34,34 0 0 1 334.00,750.00 Z" style="fill:url(#noteFill);stroke:#ffffff;stroke-opacity:0.9;stroke-width:3"/>
+  </g>
+</svg>

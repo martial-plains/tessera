@@ -51,7 +51,7 @@ function showNow(){
   if(cur.kind==='radio')panel=null;
   if(cur.kind==='episode'&&!cur.info){const id=cur.episode.id;ensureInfo(cur.episode)?.then(d=>{if(d&&cur?.kind==='episode'&&cur.episode.id===id){cur.info=d;drawControls();if(panel==='text')loadText()}})}
   drawControls();drawMini();loadText();loadWave();drawCoverViz(true); startCoverViz();
-  if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:m.title,artist:m.sub,artwork:m.id?[{src:'/art/'+m.id}]:m.image?[{src:m.image}]:[]})}
+  if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:m.title,artist:m.sub,artwork:m.id?[{src:U('/art/'+m.id)}]:m.image?[{src:m.image}]:[]})}
 }
 if('mediaSession' in navigator)for(const [a,f] of [['play',toggle],['pause',toggle],['previoustrack',()=>skip(-1)],['nexttrack',()=>skip(1)]])navigator.mediaSession.setActionHandler(a,f);
 function setPanel(p){panel=panel===p?null:p;P.panel=panel;pref();drawControls();loadText()}
@@ -93,7 +93,7 @@ function drawControls(){
       ib('info','Episode details',()=>episodeSheet(cur.episode,cur.show)));
   }
   extras.push(ib('speaker',away?'Playing on '+speaker.name+'. View available players':'View available players',chooseOutput,away));
-  extras.push(ib('moon','Sleep timer',sleepMenu,!!sleep),btn('Stop',stop,'more'));
+  extras.push(ib('moon','Sleep timer',sleepMenu,!!sleep),(()=>{const b=ib('stop','Stop',stop,undefined,true);b.classList.add('more');return b})());
   $('#extras').replaceChildren(...extras);
   $('#dots').hidden=!music;
 }

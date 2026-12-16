@@ -561,8 +561,16 @@ fn user_upload(mut req: Request, db: &Db, cfg: &Config, user_id: i64, raw_name: 
     send_json(req,200,json!({"ok":true}))
 }
 
+fn ingress_base(req: &Request) -> Option<String> {
+    let trusted = std::env::var("CRATE_INGRESS").ok()?;
+    if req.remote_addr()?.ip().to_string() != trusted { return None }
+    let path = get(req, "X-Ingress-Path")?;
+    (path.starts_with("/api/hassio_ingress/") && path.chars().all(|c| c.is_ascii_alphanumeric() || "/_-".contains(c))).then(|| path.trim_end_matches('/').to_string())
+}
+
 fn handle(mut req: Request, db: &Db, cfg: &Config) -> Res<()> {
-    if !cfg.lan && !req.url().starts_with("/federation/v1/") {
+    let ingress = ingress_base(&req);
+    if !cfg.lan && ingress.is_none() && !req.url().starts_with("/federation/v1/") {
         let host = get(&req, "Host").unwrap_or("");
         if host != format!("127.0.0.1:{}", cfg.port) && host != format!("localhost:{}", cfg.port) {
             return Ok(req.respond(Response::empty(403))?);
@@ -575,7 +583,7 @@ fn handle(mut req: Request, db: &Db, cfg: &Config) -> Res<()> {
         return Ok(req.respond(Response::from_string("This server only accepts connections from approved addresses.").with_status_code(403))?);
     }
     let mut url = req.url().to_string();
-    let local = req.remote_addr().is_some_and(|a| a.ip().is_loopback())
+    let local = ingress.is_some() || req.remote_addr().is_some_and(|a| a.ip().is_loopback())
         && get(&req, "Host").is_some_and(|h| h == format!("127.0.0.1:{}", cfg.port) || h == format!("localhost:{}", cfg.port));
 
     let origin = get(&req, "Origin").map(String::from);
@@ -634,7 +642,10 @@ fn handle(mut req: Request, db: &Db, cfg: &Config) -> Res<()> {
         if let Some((Some(token), kept)) = found { bearer = Some(token); url = kept }
     }
     let via_token = bearer.is_some();
-    let cross_site = origin.as_deref().is_some_and(|o| o.split_once("://").map(|x| x.1) != get(&req, "Host"));
+    let cross_site = origin.as_deref().is_some_and(|o| {
+        let theirs = o.split_once("://").map(|x| x.1);
+        theirs != if ingress.is_some() { get(&req, "X-Forwarded-Host").or(theirs) } else { get(&req, "Host") }
+    });
     let ip = ops::client_ip(peer, forwarded.as_deref()).map(|a| a.to_string()).unwrap_or_default();
     let mut scope = String::from("full");
     let user = match bearer.as_deref() {
@@ -743,7 +754,8 @@ fn handle(mut req: Request, db: &Db, cfg: &Config) -> Res<()> {
             };
         }
         (Method::Get, "/") => {
-            return Ok(req.respond(Response::from_string(PAGE).with_header(header("Content-Type", "text/html; charset=utf-8")))?);
+            let page = match &ingress { Some(base) => PAGE.replacen("<meta charset=\"utf-8\">", &format!("<meta charset=\"utf-8\"><meta name=\"tessera-base\" content=\"{base}\">"), 1), None => PAGE.to_string() };
+            return Ok(req.respond(Response::from_string(page).with_header(header("Content-Type", "text/html; charset=utf-8")).with_header(header("Cache-Control", "no-store")))?);
         }
         (Method::Get, "/sw.js") => {
             const SW: &str = include_str!("../web/sw.js");
@@ -752,7 +764,15 @@ fn handle(mut req: Request, db: &Db, cfg: &Config) -> Res<()> {
                 .with_header(header("Cache-Control", "no-cache")))?);
         }
         (Method::Get, "/manifest.json") => return send_json(req, 200, json!({
-            "name": "Tessera", "short_name": "Tessera", "start_url": "/", "display": "standalone" })),
+            "name": "Tessera", "short_name": "Tessera", "start_url": "./", "display": "standalone", "background_color": "#0b0b0b", "theme_color": "#0b0b0b",
+            "icons": [
+                { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+                { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+                { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" } ] })),
+        (Method::Get, "/icon.svg") => return Ok(req.respond(Response::from_data(include_bytes!("../web/icons/icon.svg").to_vec()).with_header(header("Content-Type", "image/svg+xml")).with_header(header("Cache-Control", "public, max-age=86400")))?),
+        (Method::Get, "/icon-192.png") => return Ok(req.respond(Response::from_data(include_bytes!("../web/icons/icon-192.png").to_vec()).with_header(header("Content-Type", "image/png")).with_header(header("Cache-Control", "public, max-age=86400")))?),
+        (Method::Get, "/icon-512.png") => return Ok(req.respond(Response::from_data(include_bytes!("../web/icons/icon-512.png").to_vec()).with_header(header("Content-Type", "image/png")).with_header(header("Cache-Control", "public, max-age=86400")))?),
+        (Method::Get, "/apple-touch-icon.png") => return Ok(req.respond(Response::from_data(include_bytes!("../web/icons/apple-touch-icon.png").to_vec()).with_header(header("Content-Type", "image/png")).with_header(header("Cache-Control", "public, max-age=86400")))?),
         (Method::Get, "/api/me") => {
             let setup = users::count(&lock())? == 0;
             let server = users::setting(&lock(), "name")?;

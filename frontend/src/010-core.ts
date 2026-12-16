@@ -1,4 +1,17 @@
 "use strict";
+const BASE=document.querySelector('meta[name=tessera-base]')?.content||'';
+const U=p=>BASE&&typeof p==='string'&&p[0]==='/'&&p[1]!=='/'&&!p.startsWith(BASE+'/')?BASE+p:p;
+if(BASE){
+  const at=U;
+  const f0=window.fetch.bind(window);window.fetch=(u,o)=>f0(typeof u==='string'?at(u):u,o);
+  const E0=window.EventSource;window.EventSource=class extends E0{constructor(u,o){super(at(u),o)}};
+  const o0=window.open.bind(window);window.open=(u,...r)=>o0(typeof u==='string'?at(u):u,...r);
+  for(const [proto,prop] of [[HTMLMediaElement.prototype,'src'],[HTMLImageElement.prototype,'src'],[HTMLSourceElement.prototype,'src'],[HTMLAnchorElement.prototype,'href']]){
+    const d=Object.getOwnPropertyDescriptor(proto,prop);
+    if(d&&d.set)Object.defineProperty(proto,prop,{...d,set(v){d.set.call(this,at(v))}});
+  }
+  const sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(k,v){return sa.call(this,k,(k==='src'||k==='href')?at(v):v)};
+}
 const $=s=>document.querySelector(s);
 const ICON={
  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',chapters:'<path d="M4 6h2M10 6h10M4 12h2M10 12h10M4 18h2M10 18h10"/>',above:'<path d="m6 15 6-6 6 6"/>',below:'<path d="m6 9 6 6 6-6"/>',
@@ -13,7 +26,7 @@ const ICON={
  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',people:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 11a3 3 0 1 0 0-6M17 14c3 0 4 3 4 6"/>',look:'<circle cx="12" cy="12" r="9"/><path d="M12 3v18"/>',
  album:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/>', music:'<path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',tasks:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 9 1.5 1.5L12 8M14 9h2M8 15h8"/>',analytics:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',editorial:'<path d="M4 5h16v14H4zM8 9h8M8 13h5"/>',shield:'<path d="M12 3 20 6v6c0 5-3 8-8 9-5-1-8-4-8-9V6z"/><path d="m8 12 3 3 5-6"/>',integrations:'<circle cx="12" cy="12" r="3"/><path d="M12 2v7M12 15v7M2 12h7M15 12h7"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<circle cx="12" cy="12" r="8.500"/><path d="M8 12h8"/>',
  thumb:'<path d="M7 3v12l4 6c2 0 2-2 1.500-5H18a2 2 0 0 0 2-2l-2-9a2 2 0 0 0-2-2H7z"/>',mood:'<circle cx="12" cy="12" r="9"/><path d="M8 14c2 3 6 3 8 0M9 9h.01M15 9h.01"/>',refresh:'<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>',check:'<path d="m5 12 5 5 9-10"/>',out:'<path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/>',key:'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>',
- up:'<path d="m6 15 6-6 6 6"/>',moon:'<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>',
+ up:'<path d="m6 15 6-6 6 6"/>',stop:'<rect x="6.500" y="6.500" width="11" height="11" rx="2.500"/>',moon:'<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>',
   full:'<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>',
   exitfull:'<path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>',
  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>',
@@ -87,7 +100,7 @@ async function load(){
   if(S.user.two_factor_setup_required){page='settings';spath=['profile'];arg=null;address()}
   theme();render();if(song())showNow();
 }
-if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}
+if('serviceWorker' in navigator&&!BASE){navigator.serviceWorker.register('/sw.js').catch(()=>{})}
 function qualityQuery(){
   let q=P.stream||'original';
   if(q==='auto'){const c=navigator.connection;q=(c&&(c.saveData||/^(slow-2g|2g|3g)$/.test(c.effectiveType)||c.type==='cellular'))?'medium':'original'}

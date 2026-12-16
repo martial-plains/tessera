@@ -159,6 +159,14 @@ Music Assistant calls its optional extras plugins. Tessera already covers severa
 
 Not built, and why: the receiver plugins (AirPlay, Spotify Connect, Plex Connect, VBAN, AriaCast, Yandex Connect) make Music Assistant's own players appear in other apps; Tessera plays in browsers and on speakers, so there is nothing for them to attach to. AI Radio, OpenAI text-to-speech and the OpenAI-compatible provider need an AI service and a design for AI hosts, and Music Quiz and the MilkDrop visualiser are whole new screens; none of these is built yet. Sonic similarity, Yandex Smart Home and Profiler do not fit. Anything else can be written as an add-on.
 
+## Inside the Home Assistant app
+
+With the Home Assistant add-on, Tessera has its own item in the Home Assistant sidebar and opens inside the Home Assistant app on a phone, the way Music Assistant does, with no browser. This uses Home Assistant's "ingress": the add-on tells Tessera it is trusted by setting `CRATE_INGRESS` to the address Home Assistant connects from (`172.30.32.2`), and only requests from that address are believed. Tessera works the same on its own port too. Offline downloads need that direct address, because the app's built-in view can't keep a service worker.
+
+## The icon
+
+`web/icons/icon.svg` is an Inkscape SVG (layers: Background, Mosaic, Note). The PNG sizes, the Android launcher icon and the add-on icon are exported from it. The tiles spell an eighth note, with one tile loose from the mosaic.
+
 ## Network shares (SMB)
 
 Settings, Music Providers, Add: pick **Network share**. Type the server (`nas.local` or an address), the share name (`Music`), an optional folder inside it, and a user name and password. You can also paste `\\nas\Music\Rock` into the server box and Tessera splits it up. Tessera reads the share with a built-in SMB 2/3 client and never writes to it. Passwords are stored sealed, like every other source's.

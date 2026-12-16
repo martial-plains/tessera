@@ -4,7 +4,7 @@
   "title": "Tessera API",
   "version": "1",
   "description": "Everything the built-in web page does goes through this API, so another app can do it too: an Android, iOS, Windows or web player, a script, or a smart-home panel.\n\n**Sign in** by making a token under Settings, Connected apps, or with `POST /api/app_login`. Send it as `Authorization: Bearer tsr_…`. A web page that cannot set headers, such as an `<audio>` tag, may add `?access_token=tsr_…` to a GET address.\n\n**Versions.** `/api/v1/x` is the same as `/api/x`. Calls marked `x-stability: stable` will not change in version 1: fields may be added, never renamed or removed. Calls marked `unstable` may change between releases.\n\n**Errors** are JSON: `{\"error\": \"Message you can show\"}`, with status 400 for a bad request, 401 for no or a bad token, 403 for not allowed.\n\n**Scopes.** A `read` token may only make GET calls. A `full` token can do whatever its profile can, except change passwords, two-factor settings and tokens, which need the password on the web page.\n\n**Other origins.** Web pages on another address may call the API with a token (CORS is on). An admin can turn outside apps off in Settings > Security.",
-  "x-server-version": "0.1.0"
+  "x-server-version": "0.5.0"
  },
  "servers": [
   {

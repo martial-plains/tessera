@@ -7,7 +7,7 @@ const XF = {
   mode:()=>{
     if(P.fade===false || P.xfMode==='off') return 'off';
     return P.xfMode==='simple'?'simple':'smart';
-  }, // off | simple | smart
+  },
   min:()=>Math.max(1, Math.min(12, +P.xfMin||2)),
   max:()=>Math.max(XF.min(), Math.min(12, +P.xfMax||P.fadeLen||8)),
   manual:()=>P.xfManual!==false,
@@ -42,7 +42,7 @@ function fadeCurve(from,to,steps=64,type=XF.curve()){
     if(type==='linear' || type==='equal-gain'){ a=1-t; b=t; }
     else if(type==='s-curve'){ const s=t*t*(3-2*t); a=Math.cos(s*Math.PI/2); b=Math.sin(s*Math.PI/2); }
     else if(type==='logarithmic'){ a=Math.pow(1-t,2); b=Math.pow(t,0.5); }
-    else { a=Math.cos(t*Math.PI/2); b=Math.sin(t*Math.PI/2); } // equal-power
+    else { a=Math.cos(t*Math.PI/2); b=Math.sin(t*Math.PI/2); }
     out[i]=from*a + to*b;
   }
   out[0]=from; out[steps-1]=to;
@@ -75,10 +75,10 @@ function deckNodes(m){
 function setDeckVolume(m, vol){
   const n=deckNodes(m);
   if(n && audioCtx){
-    try{ m.volume=1; }catch{} // WebAudio gain controls loudness; keep element unattenuated
+    try{ m.volume=1; }catch{}
     try{ n.gain.gain.cancelScheduledValues(audioCtx.currentTime); n.gain.gain.setValueAtTime(vol,audioCtx.currentTime); }catch{}
   } else {
-    try{ m.volume=clamp(vol,0,1); }catch{} // fallback (iOS may ignore)
+    try{ m.volume=clamp(vol,0,1); }catch{}
   }
 }
 function resetDeckFilters(m){
@@ -89,7 +89,7 @@ function resetDeckFilters(m){
 function currentVolume(){ return clamp(P.volume??1,0,1); }
 function applyOutputVolume(){
   const vol=currentVolume();
-  if(xfState.active) return; // active fade owns gains
+  if(xfState.active) return;
   const n=deckNodes(M);
   if(n && audioCtx){ try{ n.gain.gain.cancelScheduledValues(audioCtx.currentTime); n.gain.gain.setValueAtTime(vol,audioCtx.currentTime); }catch{} }
   else { M.volume=vol; }
@@ -108,7 +108,7 @@ function stopFade(clearIncoming=true){
     resetDeckFilters(M); applyOutputVolume();
     xfState.active=null;
     $('#now')?.classList.remove('xfading');
-  } else if(fading){ // legacy safety
+  } else if(fading){
     try{clearInterval(fading.timer);}catch{} try{fading.old.pause();fading.old.removeAttribute('src');fading.old.classList.remove('picture');}catch{} fading=null; M.volume=P.volume??1;
   }
 }
@@ -173,7 +173,7 @@ async function analyzeVersion(v){
     const res=await fetch(audioSrcForVersion(v), {headers:{'Range':'bytes=0-'}}).catch(()=>null);
     if(!res||!res.ok) { xfState.analyzing.delete(key); return null; }
     const buf=await res.arrayBuffer();
-    const ctx=new C(1, 22050* Math.min(60, Math.max(20, Math.ceil((v.duration||60)))) , 22050); // small context
+    const ctx=new C(1, 22050* Math.min(60, Math.max(20, Math.ceil((v.duration||60)))) , 22050);
     const tmp=new (window.AudioContext||window.webkitAudioContext)({sampleRate:22050});
     const decoded=await tmp.decodeAudioData(buf.slice(0));
     try{ tmp.close(); }catch{}
@@ -206,7 +206,7 @@ async function analyzeVersion(v){
     const key=null;
     let sumSq=0, cnt=0; for(let i=0;i<ch.length;i+=32){ sumSq+=ch[i]*ch[i]; cnt++; }
     const rms=Math.sqrt(sumSq/(cnt||1));
-    const lufs = clamp(-0.691 + 10*Math.log10(rms*rms + 1e-9) * 2.2, -40, -5); // rough proxy
+    const lufs = clamp(-0.691 + 10*Math.log10(rms*rms + 1e-9) * 2.2, -40, -5);
     const data={v:1, id:v.id, dur, intro:clamp(intro,0,10), outro:clamp(outro,0,dur), tailSilence:Math.max(0,dur-outro), avg, tailAvg, headAvg, bpm, key, lufs, analyzedAt:Date.now()};
     xfSave(v,data);
     return data;
@@ -325,7 +325,7 @@ function preloadIncoming(plan){
     incoming.classList.remove('picture');
     incoming.preload='auto';
     incoming.src=src;
-    incoming.load(); // buffer ahead; do not play yet
+    incoming.load();
     incoming.dataset.preloadedFor=plan.nextVer.id;
     resetDeckFilters(incoming);
     setDeckVolume(incoming,0);
@@ -445,7 +445,7 @@ function play(s,list,version,at){
   if(typeof appleMK!=='undefined'&&appleMK?.isPlaying)appleMK.pause();
   if(party&&!party.driving){toast('You are in a listening party. Leave it to play your own music.');return}
   let v=version||pick(s);
-  if(v&&M===speaker&&isVideo(v))v=s.versions.find(x=>!isVideo(x))||v;  // speakers play sound only
+  if(v&&M===speaker&&isVideo(v))v=s.versions.find(x=>!isVideo(x))||v;
   if(!v){toast('This browser cannot play any copy of that song.');return}
   claimPlayback();savePlace();
   if(list){queue=list.map(x=>x.id);order=queue.slice();if(P.shuffle)shuffleFrom(s.id)}

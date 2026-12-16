@@ -308,7 +308,7 @@ pub fn start_scan(db_path: PathBuf) {
     {
         let mut s = status();
         if s.running {
-            s.again = true; // e.g. a second folder added: go round once more
+            s.again = true;
             return;
         }
         task_id = match crate::tasks::start(&db_path, "scan", "Scan music", "Starting music scan") {
@@ -347,7 +347,7 @@ fn scan(db: &Connection, db_path: &Path, task_id: Option<i64>) -> Res<Vec<String
     for folder in folders(db)? {
         if task_id.is_some_and(|id| crate::tasks::cancelled(db_path, id)) { break }
         if !Path::new(&folder).is_dir() {
-            errors.push(format!("Folder not available: {folder}")); // unplugged drive: leave it alone
+            errors.push(format!("Folder not available: {folder}"));
             continue;
         }
         let (mut seen, mut complete, mut todo) = (HashSet::new(), true, Vec::new());

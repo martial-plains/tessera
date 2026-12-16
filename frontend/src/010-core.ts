@@ -54,7 +54,7 @@ let pods={feeds:[],episodes:[]}, matches={pairs:[]}, page='library', arg=null, s
 let taskHistory=null,taskTimer,healthInfo=null,libraryReport=null,libraryReportLoading=false,metadataResults=null,metadataSelected=new Set();
 let adminTranscoding=null,adminStreaming=null,adminSecurity=null,adminCuration=null,adminRecommendations=null,adminPlaylistIntelligence=null;
 let adminOverview=null,adminUsers=null,adminAnalytics=null,adminAudit=null,adminAnnouncement=null;
-let P={};  // preferences for this person on this device
+let P={};
 const pref=()=>{try{localStorage.setItem('crate:'+S.user.id,JSON.stringify(P))}catch{}};
 const has=name=>S.providers.some(p=>p.name===name);
 const canAdmin=permission=>!!S.user.admin||(S.user.permissions||[]).includes(permission);

@@ -39,7 +39,7 @@ function theme(){
   root.style.setProperty('--accent',colour);
   LOOKS.contrast=matchMedia('(prefers-contrast: more)').matches?'high':'off';
   for(const [key,usual] of Object.entries(LOOKS))root.dataset[key]=P[key]??usual;
-  root.style.setProperty('--on-accent',r*.299+g*.587+b*.114>150?'#17181c':'#fff');  // readable button text
+  root.style.setProperty('--on-accent',r*.299+g*.587+b*.114>150?'#17181c':'#fff');
 }
 const ORANGE='#d9532c';
 function rgb(colour){const c=document.createElement('canvas').getContext('2d');c.fillStyle=colour;const v=c.fillStyle;return [1,3,5].map(i=>parseInt(v.slice(i,i+2),16))}

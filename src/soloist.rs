@@ -176,7 +176,7 @@ impl Link {
             if masked { for (i, b) in body.iter_mut().enumerate() { *b ^= mask[i % 4] } }
             match opcode {
                 0x8 => return Err("Soloist closed the connection".into()),
-                0x9 => { // ping: answer with the same bytes
+                0x9 => {
                     let mut pong = vec![0x8Au8, 0x80 | body.len().min(125) as u8];
                     let m = [1u8, 2, 3, 4];
                     pong.extend(m);

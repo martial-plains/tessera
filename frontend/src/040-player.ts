@@ -90,7 +90,7 @@ function attachAnalyser(m){
   if(srcUrl && !(srcUrl.startsWith('/') || srcUrl.startsWith(location.origin) || srcUrl.startsWith('blob:'))) return;
   const a=ensureAnalyser(); if(!a) return;
   try{
-    ensureAudioGraph(); // routes through gain/filter -> analyser (single connection)
+    ensureAudioGraph();
     if(audioCtx.state==='suspended') audioCtx.resume().catch(()=>{});
   }catch(e){ /* cross-origin/tainted media cannot be analysed */ }
 }
@@ -263,7 +263,7 @@ function restorePlayer(p=P.player,autoplay=false){
   if(p.cur.kind==='song'){
     const s=byId.get(p.cur.id); if(!s) {clearPlayer(); return;}
     let v=s.versions.find(v=>v.id===p.cur.version)||pick(s);
-    if(v&&isVideo(v)&&M===media[0]){/* keep */} 
+    if(v&&isVideo(v)&&M===media[0]){/* keep */}
     if(!v){clearPlayer(); return;}
     if(!queue.includes(s.id)){queue=[s.id];order=[s.id];index=0;}
     if(index<0||index>=queue.length) index=Math.max(0,queue.indexOf(s.id));
@@ -278,4 +278,4 @@ function restorePlayer(p=P.player,autoplay=false){
   } else { clearPlayer(); return; }
   showNow(); render();
 }
-const canFade=(()=>{probe.volume=.5;return probe.volume===.5})();  // iPhones do not let a page set volume
+const canFade=(()=>{probe.volume=.5;return probe.volume===.5})();

@@ -897,3 +897,15 @@ button.plchip{cursor:pointer}
 .sbit b{font-weight:600;font-size:16px}.sbit span{font-size:11px;color:var(--dim)}
 .sprog{margin:12px 0}.sbar{height:6px;border-radius:3px;background:var(--panel);overflow:hidden;margin-bottom:6px}.sbar i{display:block;height:100%;background:var(--accent);transition:width .4s}
 .aset{padding:0 6px}.sound .sbits,.sound>small{margin-left:10px}.sound>small{display:block}
+.signin{display:grid;gap:10px}
+.signbar,.signout{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.signout p{flex-basis:100%;margin:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:8px 0 14px}
+.tile{display:flex;flex-direction:row;text-shadow:none;gap:10px;align-items:flex-start;text-align:left;padding:12px;border-radius:16px;border:1px solid var(--line,rgba(128,128,128,.25));background:var(--glass-fill,rgba(255,255,255,.35));color:inherit;cursor:pointer;font:inherit}
+.tile:hover{background:var(--hover,rgba(128,128,128,.14))}
+.tile b{display:block;font-weight:600;font-size:14px;text-shadow:none;white-space:normal;overflow:visible;text-overflow:clip}
+.tile span{display:block;font-size:12px;opacity:.7;margin-top:2px}
+.tile>:first-child{flex:none;width:24px;height:24px;margin:0;display:grid;place-items:center}
+.tile>:first-child svg{width:22px;height:22px;margin:0}
+.tile>div{flex:1 1 0;min-width:0;text-align:left;margin:0}
+.tile{justify-content:flex-start;align-items:flex-start;align-content:flex-start;min-height:72px}

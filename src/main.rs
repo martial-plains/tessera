@@ -1,4 +1,3 @@
-//! Tessera
 mod web;
 mod extras;
 mod federation;
@@ -28,6 +27,8 @@ mod chromecast;
 mod sound;
 mod hue;
 mod mcp;
+mod signin;
+mod smbshare;
 mod soloist;
 mod addons;
 mod applemusic;
@@ -37,7 +38,7 @@ use library::{self as lib, Res};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{json, Value};
 use std::{collections::HashMap, env, fs::File, io::Read, path::PathBuf,
-    process::Command, sync::{atomic::Ordering::Relaxed, Arc, LazyLock, Mutex}, thread};
+    sync::{atomic::Ordering::Relaxed, Arc, LazyLock, Mutex}, thread};
 use web::{Header, Method, Request, Response};
 
 const PAGE: &str = include_str!("../web/index.html");
@@ -78,104 +79,6 @@ fn full_folder(path: &str) -> Res<String> {
     Ok(std::path::absolute(&p)?.components().collect::<PathBuf>().to_string_lossy().into_owned())
 }
 
-fn mount_network_share(kind: &str, server: &str, share: &str, user: &str, secret: &str, root: &std::path::Path) -> Res<String> {
-    let server = server.trim().trim_matches('/').trim();
-    let share = share.trim().trim_matches('/').trim();
-    if server.is_empty() || share.is_empty() { return Err("Enter the server address and share path".into()) }
-    let safe = |s: &str| s.chars().map(|c| if c.is_ascii_alphanumeric() || "-_.".contains(c) { c } else { '_' }).collect::<String>();
-    let mount_dir = root.join("mounts").join(format!("{}_{}_{}", safe(kind), safe(server), safe(&share.replace('/', "_"))));
-    std::fs::create_dir_all(&mount_dir)?;
-
-    let already = Command::new("mount").output().ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).contains(&*mount_dir.to_string_lossy()))
-        .unwrap_or(false);
-    if !already {
-        let out = match kind {
-            "smb" => {
-                let enc = |v: &str| v.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
-                let auth = if user.is_empty() { String::new() } else if secret.is_empty() { format!("{}@", enc(user)) } else { format!("{}:{}@", enc(user), enc(secret)) };
-                let spec = format!("//{auth}{server}/{share}");
-                if cfg!(target_os = "macos") {
-                    Command::new("mount_smbfs").arg(&spec).arg(&mount_dir).output()
-                } else {
-                    let uid = Command::new("id").arg("-u").output().ok().and_then(|o| String::from_utf8(o.stdout).ok()).unwrap_or_default().trim().to_string();
-                    let gid = Command::new("id").arg("-g").output().ok().and_then(|o| String::from_utf8(o.stdout).ok()).unwrap_or_default().trim().to_string();
-                    let uid = if uid.is_empty() { "0".to_string() } else { uid };
-                    let gid = if gid.is_empty() { "0".to_string() } else { gid };
-
-                    let cred_path = root.join("mounts").join(format!(".cred_{}_{}", safe(server), safe(&share.replace('/', "_"))));
-                    let has_creds = !user.is_empty() || !secret.is_empty();
-                    if has_creds {
-                        let _ = std::fs::write(&cred_path, format!("username={}\npassword={}\ndomain=\n", user.replace('\n', ""), secret.replace('\n', "")));
-                        #[cfg(unix)]
-                        {
-                            use std::os::unix::fs::PermissionsExt;
-                            let _ = std::fs::set_permissions(&cred_path, std::fs::Permissions::from_mode(0o600));
-                        }
-                    }
-                    let base = if has_creds {
-                        format!("credentials={},iocharset=utf8", cred_path.to_string_lossy().replace(',', "%2C"))
-                    } else {
-                        "guest,iocharset=utf8".to_string()
-                    };
-                    let run = |opts: &str| {
-                        let mut cmd = Command::new("mount");
-                        cmd.args(["-t", "cifs", &format!("//{server}/{share}"), &mount_dir.to_string_lossy(), "-o", opts]);
-                        let out = cmd.output();
-                        match out {
-                            Err(_) => {
-                                let mut c2 = Command::new("mount.cifs");
-                                c2.args([&format!("//{server}/{share}"), &mount_dir.to_string_lossy().into_owned(), "-o", opts]);
-                                c2.output()
-                            }
-                            other => other,
-                        }
-                    };
-                    let attempts = [
-                        format!("{base},vers=3.0,uid={uid},gid={gid},file_mode=0777,dir_mode=0777,noperm"),
-                        format!("{base},vers=3.0,sec=ntlmssp,uid={uid},gid={gid},file_mode=0777,dir_mode=0777,noperm"),
-                        format!("{base},vers=2.1,uid={uid},gid={gid},file_mode=0777,dir_mode=0777,noperm"),
-                        format!("{base},vers=1.0,sec=ntlm,uid={uid},gid={gid},file_mode=0777,dir_mode=0777,noperm"),
-                        format!("{base},vers=3.0,uid={uid},gid={gid},noperm"),
-                        format!("{base},vers=3.0"),
-                    ];
-                    let mut last = run(&attempts[0]);
-                    for opts in attempts.iter().skip(1) {
-                        match &last {
-                            Ok(o) if !o.status.success() => last = run(opts),
-                            _ => break,
-                        }
-                    }
-                    last
-                }
-            }
-            "nfs" => {
-                let export = if share.starts_with('/') { share.to_string() } else { format!("/{share}") };
-                let spec = format!("{server}:{export}");
-                Command::new("mount").args(["-t", "nfs", &spec, &mount_dir.to_string_lossy()]).output()
-            }
-            _ => return Err("Unknown connection type".into()),
-        }.map_err(|e| format!("Could not mount share: {e}"))?;
-        if !out.status.success() {
-            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-            let err = if err.is_empty() { String::from_utf8_lossy(&out.stdout).trim().to_string() } else { err };
-            if !err.to_lowercase().contains("already mounted") {
-                let lower = err.to_lowercase();
-                let hint = if lower.contains("permission denied") || lower.contains("operation not permitted") {
-                    " Check username/password, and that Tessera has permission to mount shares (in Docker/Home Assistant it may need privileged access; otherwise mount the share on the host and use \"Folder already mounted on this computer\")."
-                } else if lower.contains("no such file or directory") {
-                    " Check the share name/path."
-                } else { "" };
-                return Err(if err.is_empty() { "Could not connect to the share. Check the address/share and that this system can mount it.".into() }
-                    else { format!("Could not connect: {err}.{hint}") }.into());
-            }
-        }
-    }
-    if !mount_dir.is_dir() { return Err("The share did not mount".into()) }
-    std::fs::read_dir(&mount_dir).map_err(|_| "The share mounted but could not be read")?;
-    full_folder(&mount_dir.to_string_lossy())
-}
-
 fn set_name(db: &Connection, source: &str, a: &Value) -> Res<()> {
     let name: String = a["name"].as_str().unwrap_or("").trim().chars().take(60).collect();
     db.execute("INSERT OR REPLACE INTO names VALUES(?,?,?)", [source, name.as_str(), a["type"].as_str().unwrap_or("")])?;
@@ -189,16 +92,37 @@ fn forget(db: &Connection, source: &str) -> Res<()> {
 }
 
 fn remote_address(kind: &str, url: &str) -> Res<String> {
-    if !["WebDAV", "Plex Media Server library", "Bandcamp", "Subsonic", "Jellyfin"].contains(&kind) { return Err("Unknown kind of source".into()) }
-    let url = if kind == "Bandcamp" { providers::bandcamp_address() } else { url.trim().trim_end_matches('/').to_string() };
-    if !radio::web_link(&url) { return Err("Enter an address starting with http".into()) }
+    if !["WebDAV", "Plex Media Server library", "Bandcamp", "Subsonic", "Jellyfin", smbshare::KIND].contains(&kind) { return Err("Unknown kind of source".into()) }
+    if kind == smbshare::KIND {
+        let a = smbshare::parse(url.trim())?;
+        return Ok(format!("smb://{}{}/{}{}", a.host, a.port.map_or(String::new(), |p| format!(":{p}")), a.share, if a.path.is_empty() { String::new() } else { format!("/{}", a.path) }));
+    }
+    let url = if kind == "Bandcamp" { providers::bandcamp_address() } else { signin::tidy_address(url) };
+    if url.is_empty() { return Err("Enter the server's address".into()) }
+    if !radio::web_link(&url) { return Err("Enter an address starting with http or https".into()) }
     let url = if kind == "Subsonic" && !url.ends_with("/rest") { format!("{url}/rest") } else { url };
     Ok(if kind == "WebDAV" { format!("{url}/") } else { url })
+}
+
+fn prepare_remote(name: &str, mut a: Value) -> Res<Value> {
+    if ["add_remote", "update_remote", "test_remote"].contains(&name) && a["kind"] == smbshare::KIND {
+        let text = |k: &str| a[k].as_str().unwrap_or("").to_string();
+        a["url"] = json!(smbshare::build(&text("host"), &text("port"), &text("share"), &text("folder"))?);
+    }
+    if ["add_remote", "update_remote", "test_remote"].contains(&name) && a["kind"] == "Jellyfin" && a["ticket"].as_str().unwrap_or("").is_empty() {
+        let (base, _) = signin::jellyfin_probe(a["url"].as_str().unwrap_or(""))?;
+        a["url"] = json!(base);
+    }
+    Ok(a)
 }
 
 fn from_form(db: &Connection, a: &Value) -> Res<providers::Remote> {
     let saved = match a["id"].as_i64() { Some(id) => Some(providers::remote(db, id)?), None => None };
     let kind = saved.as_ref().map(|r| r.kind.clone()).unwrap_or_else(|| a["kind"].as_str().unwrap_or("").to_string());
+    if let Some(ticket) = a["ticket"].as_str().filter(|t| !t.is_empty()) {
+        let (url, user, secret) = signin::redeem(ticket).ok_or("That sign-in has expired. Start again")?;
+        return Ok(providers::Remote { kind: kind.clone(), url: remote_address(&kind, &url)?, user, secret });
+    }
     let url = remote_address(&kind, a["url"].as_str().unwrap_or(""))?;
     let user = a["user"].as_str().unwrap_or("").to_string();
     let mut secret = a["secret"].as_str().unwrap_or("").to_string();
@@ -278,7 +202,7 @@ fn mac_colour(value: &str) -> &'static str {
     match value {
         "-1" => "#8c8c8c", "0" => "#ff5257", "1" => "#f7821b", "2" => "#ffc600",
         "3" => "#62ba46", "5" => "#a550a7", "6" => "#f74f9e",
-        _ => "#007aff", // blue, also what "Multicolour" (no setting) shows
+        _ => "#007aff",
     }
 }
 
@@ -302,6 +226,22 @@ fn byte_range(range: Option<&str>, size: u64) -> Option<(u64, u64, bool)> {
 }
 
 fn relay(req: Request, source: &providers::Remote, url: &str, db: &Db) -> Res<()> {
+    if source.kind == smbshare::KIND {
+        let opened = smbshare::open_file(source, url, None);
+        let Ok((mut reader, _, _, size)) = opened else {
+            admin::stream_failed(&db.lock().unwrap_or_else(|e| e.into_inner()), &format!("remote:{url}"), "Network share stream failed");
+            return Ok(req.respond(Response::empty(502))?)
+        };
+        let ext = url.rsplit('.').next().unwrap_or("").to_lowercase();
+        let Some((start, end, partial)) = byte_range(get(&req, "Range"), size) else { return Ok(req.respond(Response::empty(416))?) };
+        reader.seek_to(start, end + 1);
+        let mut headers = vec![header("Content-Type", mime(&ext)), header("Accept-Ranges", "bytes"), header("X-Content-Type-Options", "nosniff"), header("Content-Length", &(end + 1 - start).to_string())];
+        if partial { headers.push(header("Content-Range", &format!("bytes {start}-{end}/{size}"))) }
+        admin::stream_started();
+        let bytes = end + 1 - start;
+        req.respond(Response::stream(if partial { 206 } else { 200 }, headers, reader).on_done(move || admin::stream_finished(bytes)))?;
+        return Ok(());
+    }
     let held=db.lock().unwrap_or_else(|e|e.into_inner());
     let Ok(answer) = source.stream(url, get(&req, "Range")) else {
         admin::stream_failed(&held,&format!("remote:{}",url),"Remote provider stream failed");
@@ -330,7 +270,7 @@ fn relay(req: Request, source: &providers::Remote, url: &str, db: &Db) -> Res<()
 
 fn mime(ext: &str) -> &'static str {
     match ext {
-        "mp3" => "audio/mpeg", "flac" => "audio/flac", "m4a" => "audio/mp4", "aac" => "audio/aac",
+        "mp3" => "audio/mpeg", "wma" => "audio/x-ms-wma", "flac" => "audio/flac", "m4a" => "audio/mp4", "aac" => "audio/aac",
         "mp4" | "m4v" => "video/mp4", "mov" => "video/quicktime", "webm" => "video/webm",
         "ogg" | "opus" => "audio/ogg", "wav" => "audio/wav", "aif" | "aiff" => "audio/aiff",
         _ => "application/octet-stream",
@@ -848,7 +788,7 @@ fn handle(mut req: Request, db: &Db, cfg: &Config) -> Res<()> {
             let token = users::sign_in(&lock(), &field("username"), &field("password"), &field("code")).map_err(|e| e.to_string());
             return match token {
                 Ok(t) => signed_in(req, &t),
-                Err(e) => { ops::emit("login_failed", json!({ "username": field("username").chars().take(60).collect::<String>() })); thread::sleep(std::time::Duration::from_millis(800)); error(req, 400, &e) } // slows guessing
+                Err(e) => { ops::emit("login_failed", json!({ "username": field("username").chars().take(60).collect::<String>() })); thread::sleep(std::time::Duration::from_millis(800)); error(req, 400, &e) }
             };
         }
         _ => {}
@@ -1503,43 +1443,15 @@ fn handle(mut req: Request, db: &Db, cfg: &Config) -> Res<()> {
                         "bytes": bytes, "lan": cfg.lan, "port": cfg.port }))
                 }
                 "test_folder" => { full_folder(&field("path"))?; Ok(json!({})) }
-                "plex_auth_start" => providers::plex_pin_start(),
-                "plex_auth_check" => {
-                    let id = args["id"].as_i64().ok_or("Missing Plex sign-in id")?;
-                    let code = field("code");
-                    let client = field("client");
-                    providers::plex_pin_check(id, &code, &client)
-                }
-                "connect_share" => {
-                    let kind = field("kind");
-                    let server = field("server");
-                    let share = field("share");
-                    let user = args["user"].as_str().unwrap_or("").to_string();
-                    let secret = args["secret"].as_str().unwrap_or("").to_string();
-                    let name = args["name"].as_str().unwrap_or("Network share").trim().to_string();
-                    let save = args["save"].as_bool().unwrap_or(false);
-                    let old_path = args["old"].as_str().unwrap_or("").to_string();
-                    let mount = mount_network_share(&kind, &server, &share, &user, &secret, &data_root(&cfg.db_path))?;
-                    if save {
-                        let db = lock();
-                        if !users::enabled(&db, "Filesystem (remote share)")? && !users::enabled(&db, "Filesystem (local disk)")? {
-                            return Err("Add a Filesystem music provider first".into());
-                        }
-                        let full = full_folder(&mount)?;
-                        if !old_path.is_empty() && old_path != full {
-                            forget(&db, &old_path)?;
-                            db.execute("DELETE FROM folders WHERE path=?", [&old_path])?;
-                            lib::prune(&db)?;
-                        }
-                        db.execute("INSERT OR IGNORE INTO folders VALUES(?)", [&full])?;
-                        set_name(&db, &full, &json!({"name": name, "type":"share"}))?;
-                        drop(db);
-                        lib::start_scan(cfg.db_path.clone());
-                    }
-                    Ok(json!({"path": mount}))
-                }
+                "jf_find" => Ok(json!({ "servers": signin::jellyfin_find() })),
+                "jf_quick_start" => signin::quick_start(&field("url")),
+                "jf_quick_check" => signin::quick_check(&field("code")),
+                "plex_start" => signin::plex_start(&field("client")),
+                "plex_check" => signin::plex_check(&field("id")),
+                "plex_pick" => signin::plex_pick(&field("id"), args["index"].as_u64().unwrap_or(u64::MAX) as usize),
                 "test_remote" => {
-                    let remote = from_form(&lock(), &args)?;
+                    let checked = prepare_remote("test_remote", args.clone())?;
+                    let remote = from_form(&lock(), &checked)?;
                     providers::test(&remote)?;
                     Ok(json!({}))
                 }
@@ -1616,6 +1528,7 @@ fn handle(mut req: Request, db: &Db, cfg: &Config) -> Res<()> {
                     Ok(json!({}))
                 }
                 name => {
+                    let args = prepare_remote(name, args.clone())?;
                     let run = || {
                         let db = lock();
                         if users::action(&db, &user, name, &args)? { Ok(json!({})) } else { action(&db, name, &args) }

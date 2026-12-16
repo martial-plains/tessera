@@ -441,7 +441,7 @@ async function loadWave(){
     const data=audio.getChannelData(0),n=Math.round(Math.min(1500,Math.max(240,audio.duration*6))),step=data.length/n;
     const raw=Array.from({length:n},(_,i)=>{let sum=0,count=0;for(let j=Math.floor(i*step);j<(i+1)*step;j+=4,count++)sum+=data[j]*data[j];return Math.sqrt(sum/(count||1))});
     const top=raw.reduce((a,b)=>Math.max(a,b),0)||1;
-    const shape=raw.map(p=>Math.round(Math.pow(p/top,1.6)*99)); // the power makes loud and quiet parts stand apart
+    const shape=raw.map(p=>Math.round(Math.pow(p/top,1.6)*99));
     try{localStorage.setItem('wave2:'+key,shape.join(','))}catch{}
     if(waveFor===key){peaks=shape;drawWave()}
   }catch{}
@@ -513,7 +513,7 @@ function sampleVizBars(audio,n=VIZ_BARS){
   const out=new Array(n).fill(0);
   if(audio && audio.freq && audio.freq.length){
     const bins=audio.freq.length;
-    const lo=0.012, hi=0.9; // log-ish spread, skip DC and the empty top
+    const lo=0.012, hi=0.9;
     const at=x=>{const f=Math.min(bins-1,Math.max(0,x)),i=Math.floor(f),j=Math.min(bins-1,i+1);return audio.freq[i]+(audio.freq[j]-audio.freq[i])*(f-i)};
     let top=0;
     for(let i=0;i<n;i++){
@@ -524,7 +524,7 @@ function sampleVizBars(audio,n=VIZ_BARS){
       if(s1-s0<=1.5) v=at((s0+s1)/2);
       else{let sum=0,c=0;for(let j=Math.floor(s0);j<Math.ceil(s1)&&j<bins;j++){sum+=audio.freq[j];c++}v=sum/(c||1)}
       const raw=v/255;
-      const tilt=0.6 + Math.pow(i/(n-1),0.75)*0.9; // bass compensation
+      const tilt=0.6 + Math.pow(i/(n-1),0.75)*0.9;
       out[i]=raw*tilt; if(out[i]>top)top=out[i];
     }
     vizPeak=top>vizPeak?top:vizPeak*0.995+top*0.005;
@@ -575,7 +575,7 @@ function drawCoverViz(force){
     vizBars[i] = t>v ? v + (t-v)*attack : v + (t-v)*decay;
     const cap=vizCaps[i]||0;
     if(vizBars[i] >= cap) vizCaps[i]=vizBars[i];
-    else vizCaps[i]=Math.max(vizBars[i], cap - dt*(reduce?0.10:0.22)); // peak hold caps fall slowly
+    else vizCaps[i]=Math.max(vizBars[i], cap - dt*(reduce?0.10:0.22));
   }
   const raw=sampleVizLevel(vizBars);
   vizSmooth += (raw-vizSmooth)*(1-Math.exp(-dt/(paused?0.2:(reduce?0.15:0.08))));
@@ -663,7 +663,7 @@ function drawCoverViz(force){
       const hgt=Math.max(2, p*maxH);
       const x=pad + i*(barW+gap);
       const y=base-hgt;
-      g.save(); 
+      g.save();
       const grad=g.createLinearGradient(x,base,x,y);
       grad.addColorStop(0,C); grad.addColorStop(0.55,B); grad.addColorStop(1,A);
       g.fillStyle=grad; g.globalAlpha=alpha*0.85;
@@ -724,7 +724,8 @@ $('#close').append(icon('down'));$('#close').onclick=()=>{ if(nowFS) leaveNowFul
 $('#fsbtn').append(icon('play'));$('#fsbtn').onclick=()=>{ if(nowFS) leaveNowFullscreen(); else enterNowFullscreen(); };
 function toggleCoverVisualiser(){
   const now=$('#now');
-  if(cur?.kind!=='song'||M===plain){toast('The visualiser is for music. It comes back when a song plays.');return}
+  if(cur?.kind!=='song'){toast('The visualiser is for music. It comes back when a song plays.');return}
+  if(M===plain){toast("The visualiser can't hear this song because it is playing from another address. Details: "+(M.currentSrc||M.src||'no source').slice(0,80));return}
   if(!coverVizOn()||M.classList?.contains?.('picture')){toast('Choose a cover visualiser in Settings > Now Playing.');return}
   now.classList.toggle('show-art');
   const showArt=now.classList.contains('show-art');

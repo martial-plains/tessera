@@ -6,7 +6,7 @@ async function signIn(){
   const me=await api('me');if(!me)return;
   if(me.signed_in)return boot();
   let chosen=me.names[0]?.username||'';
-  const typed=me.setup||!me.names.length;   // an admin can show names to pick from instead
+  const typed=me.setup||!me.names.length;
   document.title=me.server||'Tessera';
   const username=field('Username',{autocomplete:'username',autocapitalize:'none',spellcheck:false}),name=field('Your name (optional)',{autocomplete:'name'}),
     password=field('Password',{type:'password',autocomplete:me.setup?'new-password':'current-password'}),code=field('Setup code',{type:'password'}),

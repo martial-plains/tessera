@@ -169,7 +169,7 @@ fn parse(xml: &str) -> Res<(Show, Vec<Episode>)> {
             has_chapters: !chapters_url.is_empty() || !chapters_from_notes(&notes).is_empty(),
             url,
         })
-    }).take(300).collect(); // feeds list the newest first
+    }).take(300).collect();
     if episodes.is_empty() { return Err("No playable episodes in that feed".into()) }
     let image = channel.children().filter(|c| c.tag_name().name() == "image")
         .filter_map(|c| c.attribute("href").map(String::from).or_else(|| Some(named(c, "url"))))

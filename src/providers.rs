@@ -134,7 +134,7 @@ fn cover_from(db: &Connection, src: &str, artist: &str, album: &str) -> Option<(
         }
         "TheAudioDB" => {
             let key = key_for(db, "TheAudioDB")?;
-            let key = if key.is_empty() { "123".to_string() } else { key }; // their free key
+            let key = if key.is_empty() { "123".to_string() } else { key };
             let v = get_json("www.theaudiodb.com", &format!("/api/v1/json/{}/searchalbum.php", clean_key(&key)), &[("s", artist), ("a", album)]).unwrap_or_default();
             v["album"][0]["strAlbumThumb"].as_str().and_then(image)
         }
@@ -403,6 +403,7 @@ impl Remote {
 
 pub fn test(r: &Remote) -> Res<()> {
     let answer = match r.kind.as_str() {
+        "SMB share" => return crate::smbshare::test(r).map(|_| ()),
         "WebDAV" => r.request("PROPFIND", &r.url).set("Depth", "0").call(),
         "Bandcamp" | "Subsonic" => r.subsonic(&format!("{}/ping.view", r.url)).call(),
         "Jellyfin" => {
@@ -424,69 +425,6 @@ pub fn test(r: &Remote) -> Res<()> {
 }
 
 pub fn same_server(a: &str, b: &str) -> bool { origin(a) == origin(b) }
-
-fn plex_headers(r: ureq::Request, client: &str) -> ureq::Request {
-    r.set("Accept", "application/json")
-     .set("X-Plex-Product", "Tessera")
-     .set("X-Plex-Client-Identifier", client)
-     .set("X-Plex-Version", env!("CARGO_PKG_VERSION"))
-     .set("X-Plex-Platform", std::env::consts::OS)
-     .set("X-Plex-Device", "Tessera")
-}
-
-pub fn plex_pin_start() -> Res<Value> {
-    let mut bytes = [0u8; 16];
-    getrandom::getrandom(&mut bytes).map_err(|_| "Could not create a Plex sign-in id")?;
-    let client: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-    let req = plex_headers(agent().post("https://plex.tv/api/v2/pins?strong=true"), &client);
-    let v: Value = req.call().map_err(|e| format!("Could not contact Plex: {e}"))?.into_json()?;
-    let id = v["id"].as_i64().ok_or("Plex did not return a sign-in id")?;
-    let code = v["code"].as_str().ok_or("Plex did not return a sign-in code")?.to_string();
-    let auth_url = format!(
-        "https://app.plex.tv/auth#?clientID={client}&code={code}&context%5Bdevice%5D%5Bproduct%5D=Tessera&context%5Bdevice%5D%5Bplatform%5D=Web&context%5Bdevice%5D%5Bdevice%5D=Tessera"
-    );
-    Ok(json!({ "id": id, "code": code, "client": client, "url": auth_url }))
-}
-
-pub fn plex_pin_check(id: i64, code: &str, client: &str) -> Res<Value> {
-    let req = plex_headers(agent().get(&format!("https://plex.tv/api/v2/pins/{id}")), client).query("code", code);
-    let v: Value = req.call().map_err(|e| format!("Could not contact Plex: {e}"))?.into_json()?;
-    let token = v["authToken"].as_str().unwrap_or("").trim().to_string();
-    if token.is_empty() { return Ok(json!({ "done": false })); }
-    let servers = plex_resources(&token, client).unwrap_or_default();
-    Ok(json!({ "done": true, "token": token, "servers": servers }))
-}
-
-fn plex_resources(token: &str, client: &str) -> Res<Vec<Value>> {
-    let req = plex_headers(agent().get("https://plex.tv/api/v2/resources"), client)
-        .query("includeHttps", "1").query("includeRelay", "0").query("includeIPv6", "1")
-        .set("X-Plex-Token", token);
-    let list: Vec<Value> = req.call()?.into_json()?;
-    let mut out = Vec::new();
-    for item in list {
-        let provides = item["provides"].as_str().unwrap_or("");
-        if !provides.split(',').any(|p| p.trim() == "server") { continue; }
-        let name = item["name"].as_str().unwrap_or("Plex server").to_string();
-        let owned = item["owned"].as_bool().unwrap_or(false);
-        let mut conns: Vec<Value> = Vec::new();
-        if let Some(arr) = item["connections"].as_array() {
-            for c in arr {
-                let uri = c["uri"].as_str().unwrap_or("").to_string();
-                if uri.is_empty() { continue; }
-                let local = c["local"].as_bool().unwrap_or(false);
-                let relay = c["relay"].as_bool().unwrap_or(false);
-                if relay { continue; }
-                conns.push(json!({ "uri": uri, "local": local }));
-            }
-        }
-        // prefer local non-relay, then https, then others
-        conns.sort_by_key(|c| (if c["local"].as_bool()==Some(true) { 0 } else { 1 }, if c["uri"].as_str().unwrap_or("").starts_with("https") { 0 } else { 1 }));
-        if !conns.is_empty() {
-            out.push(json!({ "name": name, "owned": owned, "connections": conns, "best": conns[0]["uri"].as_str().unwrap_or("") }));
-        }
-    }
-    Ok(out)
-}
 
 pub fn bandcamp_address() -> String {
     format!("{}/api/subsonic", service("bandcamp.com"))
@@ -570,19 +508,13 @@ fn jellyfin_token(r: &Remote) -> Res<String> {
     if let Some((t, at)) = JF_TOKENS.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
         if at.elapsed() < Duration::from_secs(1800) { return Ok(t.clone()) }
     }
-    let answer: Value = ureq::AgentBuilder::new().timeout(Duration::from_secs(15)).redirects(0)
-        .user_agent("Tessera/0.5 (self-hosted music library)").build()
+    let answer: Value = ureq::AgentBuilder::new().timeout(Duration::from_secs(15)).redirects(0).build()
         .post(&format!("{}/Users/AuthenticateByName", r.url))
-        .set("X-Emby-Authorization", "MediaBrowser Client=\"Tessera\", Device=\"Tessera\", DeviceId=\"tessera-server\", Version=\"0.4\"")
-        .set("Content-Type", "application/json")
+        .set("Authorization", "MediaBrowser Client=\"Tessera\", Device=\"Tessera\", DeviceId=\"tessera-server\", Version=\"0.3\"")
         .send_json(json!({ "Username": r.user, "Pw": r.secret }))
-        .map_err(|e| match e {
-            ureq::Error::Status(401 | 403, _) => "Jellyfin refused the username or password".to_string(),
-            ureq::Error::Status(code, _) => format!("Jellyfin answered with error {code}"),
-            _ => format!("Could not reach Jellyfin at {}", r.url),
-        })?
-        .into_json().map_err(|_| "Jellyfin sent an unreadable sign-in response")?;
-    let token = answer["AccessToken"].as_str().ok_or("Jellyfin signed in but returned no access token")?.to_string();
+        .map_err(|e| match e { ureq::Error::Status(401 | 403, _) => "Jellyfin refused the user name or password".to_string(), _ => "Could not reach Jellyfin".to_string() })?
+        .into_json()?;
+    let token = answer["AccessToken"].as_str().ok_or("Jellyfin gave no session")?.to_string();
     JF_TOKENS.lock().unwrap_or_else(|e| e.into_inner()).insert(key, (token.clone(), Instant::now()));
     Ok(token)
 }
@@ -632,7 +564,7 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-const DAV_TYPES: &[&str] = &["mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "aif", "aiff"];
+const DAV_TYPES: &[&str] = &["mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "aif", "aiff", "wma"];
 
 fn dav_list(r: &Remote) -> Res<Vec<(String, u64)>> {
     let (mut folders, mut seen, mut files) = (vec![r.url.clone()], HashSet::new(), Vec::new());
@@ -670,10 +602,13 @@ fn dav_track(r: &Remote, url: &str, size: u64) -> lib::Track {
         track_number: 0, disc_number: 0,
         lossless: ["flac", "wav", "aif", "aiff"].contains(&ext.to_lowercase().as_str()), bits: 0, rate: 0, bitrate: 0,
     };
-    let mut head = Vec::new();
-    let got = r.request("GET", url).set("Range", "bytes=0-786431").call().ok()
-        .and_then(|x| x.into_reader().take(786_432).read_to_end(&mut head).ok());
-    if got.is_none() { return t }
+    let head = if r.kind == "SMB share" { match crate::smbshare::head(r, url, 786_432) { Some(h) => h, None => return t } } else {
+        let mut head = Vec::new();
+        let got = r.request("GET", url).set("Range", "bytes=0-786431").call().ok()
+            .and_then(|x| x.into_reader().take(786_432).read_to_end(&mut head).ok());
+        if got.is_none() { return t }
+        head
+    };
     let whole = head.len() as u64 >= size;
     let Some(file) = Probe::new(Cursor::new(head)).guess_file_type().ok().and_then(|p| p.read().ok()) else { return t };
     if let Some(tag) = file.primary_tag().or_else(|| file.first_tag()) {
@@ -733,10 +668,10 @@ fn sync_one(db: &Connection, id: i64) -> Res<()> {
         tx.commit()?;
         Ok(())
     };
-    if r.kind == "WebDAV" {
-        let files = dav_list(&r)?;
+    if r.kind == "WebDAV" || r.kind == "SMB share" {
+        let files = if r.kind == "SMB share" { crate::smbshare::list(&r)? } else { dav_list(&r)? };
         for (i, (url, size)) in files.iter().enumerate() {
-            lib::status().text = format!("Reading WebDAV… {} of {}", i + 1, files.len());
+            lib::status().text = format!("Reading {}… {} of {}", if r.kind == "WebDAV" { "WebDAV" } else { "your network share" }, i + 1, files.len());
             let path = format!("{folder}:{url}");
             if !known.contains(&path) { save(url, &dav_track(&r, url, *size))? }
             present.insert(path);

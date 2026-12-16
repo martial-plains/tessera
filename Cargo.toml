@@ -29,4 +29,5 @@ unicode-normalization = "0.1.26"
 ureq = { version = "2", features = ["json"] }
 walkdir = "3.0.0"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+smb = "0.13.0"
 

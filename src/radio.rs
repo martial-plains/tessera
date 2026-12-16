@@ -51,7 +51,7 @@ pub fn search(query: &Value) -> Res<Value> {
 pub fn resolve(url: &str) -> Res<String> {
     let path = url.split(['?', '#']).next().unwrap_or("").to_lowercase();
     if !path.ends_with(".pls") && !path.ends_with(".m3u") {
-        return Ok(url.to_string()); // direct streams and .m3u8 play as they are
+        return Ok(url.to_string());
     }
     let mut text = String::new();
     agent().get(url).call()?.into_reader().take(100_000).read_to_string(&mut text)?;

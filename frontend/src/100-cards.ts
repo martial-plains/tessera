@@ -70,7 +70,7 @@ const ALSO={relaxed:'chill',relax:'chill',calm:'chill',mellow:'chill',energy:'en
  unplugged:'acoustic',instrumental:'easylistening',lounge:'easylistening',podcast:'spokenword',audiobook:'spokenword',poetry:'spokenword',standup:'comedy',skapunk:'ska',rocksteady:'ska',videogame:'chiptune',gaming:'chiptune','8bit':'chiptune',
  reggaeton:'reggaeton',urbanlatino:'reggaeton',bigband:'jazz',swing:'jazz',bebop:'jazz',smoothjazz:'jazz',rootsreggae:'reggae',ska:'ska',carnival:'soca',parang:'soca',chutney:'soca'};
 const CARD_KEYS=Object.keys(CARD_ART).filter(k=>k!=='note'&&(k.length>3||k==='pop'||k==='rb')).sort((a,b)=>b.length-a.length);
-const cardFor=k=>CARD_ART[k]||CARD_ART[ALSO[k]]||CARD_ART[CARD_KEYS.find(x=>k.includes(x))];  // "hard rock" finds Rock
+const cardFor=k=>CARD_ART[k]||CARD_ART[ALSO[k]]||CARD_ART[CARD_KEYS.find(x=>k.includes(x))];
 const SPARE=[['#a8265a','#e2606a'],['#0e5fb5','#3f9ad8'],['#1d6b3a','#58a45a'],['#44307a','#8a52a8'],['#c2410c','#ea8a2e'],['#26697a','#5aa8ae'],['#5c4326','#a07a4a'],['#3a3f4c','#6d7486']];
 function tiles(names,chosen,count,fn){
   return el('div',{className:'tiles'},names.map(name=>{

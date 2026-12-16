@@ -30,7 +30,7 @@ function endless(name,items,make,props={}){
   const watch=new IntersectionObserver(found=>{
     if(!found.some(f=>f.isIntersecting))return;
     watch.disconnect();add(n+100);
-    if(n<items.length)watch.observe(end);else end.remove();  // observing again fills a tall screen
+    if(n<items.length)watch.observe(end);else end.remove();
   });
   watch.observe(end);
   return el('div',{},box,end);

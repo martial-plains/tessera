@@ -2,11 +2,12 @@
 /* ---------- Provider forms ---------- */
 const MUSIC={
   folder:{name:'Folder on this computer',provider:'Filesystem (local disk)',icon:'folder',many:true,about:'Music in a folder on the computer running Tessera.'},
-  share:{name:'Network or external storage',provider:'Filesystem (remote share)',icon:'folder',many:true,about:'Connect an SMB network share by entering its details, or use a folder that is already mounted on this computer.'},
-  plex:{name:'Plex',provider:'Plex Media Server library',icon:'server',many:true,about:'Connect to a Plex Media Server. Enter your server address (for example http://192.168.1.10:32400) and a Plex token. Token: plex.tv/claim or Plex Settings > Account > Authorized Devices > XML link (X-Plex-Token).'},
+  share:{name:'Network or external drive',provider:'Filesystem (remote share)',icon:'folder',many:true,about:'Connect the drive on your computer first, then give its folder here.'},
+  smb:{name:'Network share',provider:'SMB share',icon:'server',many:true,about:'Music on a NAS, a Windows PC, a Mac or a Samba server. Tessera only reads it and never changes your files.'},
+  plex:{name:'Plex',provider:'Plex Media Server library',icon:'server',many:true,about:'Plays the music on a Plex server. Use https where you can.'},
   webdav:{name:'WebDAV',provider:'WebDAV',icon:'cloud',many:true,about:'Plays music from a WebDAV folder. Use https where you can.'},
   subsonic:{name:'Navidrome or Subsonic',provider:'Subsonic',icon:'server',many:true,about:'Plays music from a Navidrome, Gonic or other Subsonic server. Use a user name and password made for Tessera.'},
-  jellyfin:{name:'Jellyfin',provider:'Jellyfin',icon:'server',many:true,about:'Connect to a Jellyfin server. Use your Jellyfin server address (for example http://192.168.1.10:8096). Sign in with username + password, or leave username empty and paste an API key (Dashboard > API Keys).'},
+  jellyfin:{name:'Jellyfin',provider:'Jellyfin',icon:'server',many:true,about:'Plays the music on a Jellyfin server. Sign in with a user name and password, or leave the user name empty and paste an API key from the Jellyfin dashboard.'},
   bandcamp:{name:'Bandcamp',provider:'Bandcamp',icon:'box',many:true,about:'On bandcamp.com open Fan Settings, then Subsonic, and generate a user name and password. They are not your Bandcamp login.'},
   archive:{name:'Internet Archive',provider:'Internet Archive',icon:'library',many:true,about:'Add one item from archive.org, or import a whole Internet Archive collection in one go.'},
   radio:{name:'RadioBrowser',provider:'RadioBrowser',icon:'radio',about:'A free directory of radio stations. Find them on the Radio page.'},
@@ -47,17 +48,24 @@ const ENABLED=type=>S.providers.some(p=>p.kind==='music'&&p.name===MUSIC[type].p
 function sources(){
   const list=S.folders.map(f=>{const n=sourceName(f);return {type:n?.type==='share'||!n&&f.startsWith('/Volumes/')?'share':'folder',source:f,path:f,name:n?.name||f.split('/').filter(Boolean).pop()||f}});
   for(const r of S.remotes.filter(r=>r.kind!=='Add-on')){const type=Object.keys(MUSIC).find(k=>MUSIC[k].provider===r.kind),n=sourceName('remote:'+r.id);
-    list.push({type,source:'remote:'+r.id,remote:r,name:n?.name||(type==='bandcamp'?'My Bandcamp':r.url.replace(/^https?:\/\//,'').replace(/\/$/,''))})}
+    list.push({type,source:'remote:'+r.id,remote:r,name:n?.name||(type==='bandcamp'?'My Bandcamp':r.url.replace(/^(https?|smb):\/\//,'').replace(/\/$/,''))})}
   for(const i of S.items)list.push({type:'archive',source:i.folder,item:i,name:sourceName(i.folder)?.name||i.folder.replace('archive.org:','')});
   for(const [type,t] of Object.entries(MUSIC))if(!t.many&&ENABLED(type))list.push({type,name:t.name,single:true});
   return list;
 }
+const TILES=[['smb','Network share','SMB, from a NAS or PC','server'],['webdav','WebDAV','Nextcloud, ownCloud, NAS','cloud'],['jellyfin','Jellyfin','Find it, or use a code','server'],
+  ['plex','Plex','Sign in with Plex','server'],['subsonic','Subsonic','Navidrome, Gonic, Airsonic','server'],['folder','Folder here','On this computer or drive','folder']];
 function addMusic(){
   const all=sources();
-  dialog('Add a music provider',null,Object.entries(MUSIC).map(([type,t])=>{
+  const tiles=el('div',{className:'tiles'},TILES.map(([type,name,about,ic])=>el('button',{type:'button',className:'tile',onclick:()=>musicForm(type)},
+    icon(ic),el('div',{},el('b',{textContent:name}),el('span',{textContent:about})))));
+  const rest=Object.entries(MUSIC).filter(([type])=>!TILES.some(t=>t[0]===type)).map(([type,t])=>{
     const n=all.filter(s=>s.type===type).length,used=!t.many&&n>0;
     return choice(t.icon,t.name,used?'Added':t.many?(n?n+' added, add another':'Can be added more than once'):'',used?null:()=>musicForm(type));
-  }),choice('music','Spotify','Plays on this server through Spotify Soloist',has('Spotify Soloist')?null:()=>spotifyForm(addMusic)));
+  });
+  dialog('What do you want to connect?',null,el('p',{className:'dim',textContent:'Pick one, then fill in where it lives.'}),tiles,
+    el('p',{className:'dim',textContent:'More ways'}),...rest,
+    choice('music','Spotify','Plays on this server through Spotify Soloist',has('Spotify Soloist')?null:()=>spotifyForm(addMusic)));
 }
 function musicForm(type,now){
   const t=MUSIC[type],back=now?null:addMusic,title=now?now.name:t.name;
@@ -67,41 +75,12 @@ function musicForm(type,now){
   const saveText=now?'Save changes':'Add';
   if(!t.many)return form(title,back,t.icon,t.about,[],{saveText:now?null:'Add',save:()=>act('provider',{kind:'music',provider:t.provider,value:true,key:''}),
     remove:now?()=>{shut();act('provider',{kind:'music',provider:t.provider,value:false})}:null});
-  if(type==='folder'){
-    const path=input('Folder path','/Users/you/Music',now?.path||'');
+  if(type==='folder'||type==='share'){
+    const path=input('Folder path',type==='share'?'/Volumes/Music':'/Users/you/Music',now?.path||'');
     return form(title,back,t.icon,t.about,[name,path],{saveText,
       test:['Check folder',async()=>{if(await api('test_folder',{path:path.value}))toast('Folder found')}],
       save:async()=>await enable()&&act(now?'update_folder':'add_folder',{old:now?.path,path:path.value,name:name.value,type}),
       more:now?btn('Rescan',()=>{shut();act('scan')}):null,remove:now?remove('remove_folder',{path:now.path}):null});
-  }
-  if(type==='share'){
-    const mode=el('select',{className:'field',ariaLabel:'Connection type'},
-      el('option',{value:'smb',textContent:'SMB / Windows share'}),
-      el('option',{value:'nfs',textContent:'NFS'}),
-      el('option',{value:'mounted',textContent:'Folder already mounted on this computer'}));
-    const server=input('Server address','192.168.1.10 or nas.local','');
-    const share=input('Share / export path','music  or  /volume1/music','');
-    const user=input('Username (optional for some shares)','username','');
-    const secret=input('Password','', '', true);
-    const mountName=input('Name for this connection','NAS music',now?.name||'');
-    const path=input('Mounted folder path','/Volumes/Music or /mnt/music',now?.path||'');
-    const body=el('div',{className:'fields'});
-    const sync=()=>{const m=mode.value;body.replaceChildren(labelled(mode),
-      ...(m==='mounted'?[labelled(name),labelled(path)]:[labelled(mountName),labelled(server),labelled(share),labelled(user),labelled(secret)]));};
-    mode.onchange=sync; sync();
-    const submit=el('button',{className:'btn main',textContent:saveText});
-    dialog(title,back,el('div',{className:'about-kind dim'},icon(t.icon),el('span',{textContent:'Connect a network share (SMB/NFS) by entering its details, or pick a folder already mounted on this computer.'})),
-      el('form',{className:'fields',onsubmit:async e=>{e.preventDefault();submit.disabled=true;
-        const m=mode.value; let ok=false;
-        if(m==='mounted'){ ok=await enable()&&await act(now?'update_folder':'add_folder',{old:now?.path,path:path.value,name:name.value,type}); }
-        else { const d=await api('connect_share',{kind:m,server:server.value,share:share.value,user:user.value,secret:secret.value,name:mountName.value,save:true,old:now?.path||''}); ok=!!d; if(ok&&d) await load().then(render); }
-        if(ok)shut(); submit.disabled=false;
-      }},body,
-      el('div',{className:'bar'},btn('Connect / Check',async()=>{const m=mode.value; if(m==='mounted'){if(await api('test_folder',{path:path.value}))toast('Folder found');return}
-        toast('Connecting…',true); const d=await api('connect_share',{kind:m,server:server.value,share:share.value,user:user.value,secret:secret.value,name:mountName.value,save:false}); if(d)toast(d.path?'Connected: '+d.path:'Connected'); }),
-      now?btn('Rescan',()=>{shut();act('scan')}):null,el('span',{className:'grow'}),submit)),
-      now?el('button',{type:'button',className:'remove',onclick:()=>{if(confirm('Remove '+title+' from the Collection? Your files are not deleted.')){shut();act('remove_folder',{path:now.path})}}},icon('trash'),'Remove this provider'):null);
-    return;
   }
   if(type==='archive'){
     if(now){
@@ -130,77 +109,69 @@ function musicForm(type,now){
         shut(); await act('add_archive_all',{kind,name:name.value}); watchArchiveImport(); return false;
       }});
   }
+  if(type==='smb'){
+    const r0=now?.remote,saved0=now?'Saved. Leave empty to keep it':null;
+    const bits=(()=>{const m=(r0?.url||'').match(/^smb:\/\/([^/:]+)(?::(\d+))?\/([^/]+)\/?(.*)$/);return m?{host:m[1],port:m[2]||'',share:m[3],folder:m[4]||''}:{host:'',port:'',share:'',folder:''}})();
+    const host=input('Server','nas.local or 192.168.1.20',bits.host),port=input('Port (optional)','445',bits.port),share=input('Share name','Music',bits.share),
+      folder=input('Folder inside the share (optional)','Albums/Lossless',bits.folder),who=input('User name','allister',r0?.user||''),
+      pass=input('Password',saved0||'Stays on this server','',true);
+    const vals=()=>({id:r0?.id,kind:t.provider,host:host.value,port:port.value,share:share.value,folder:folder.value,user:who.value,secret:pass.value,name:name.value});
+    return form(title,back,t.icon,t.about,[name,host,port,share,folder,who,pass],{saveText,
+      test:['Test connection',async()=>{toast('Checking…',true);if(await api('test_remote',vals()))toast('It works')}],
+      save:async()=>await enable()&&act(now?'update_remote':'add_remote',vals()),
+      more:now?btn('Update songs',()=>{shut();act('sync_remotes')}):null,remove:now?remove('remove_remote',{id:r0.id}):null});
+  }
   const r=now?.remote,saved=now?'Saved. Leave empty to keep it':null;
-  if(type==='jellyfin'){
-    const url=input('Jellyfin server address','http://192.168.1.10:8096',(r?.url||'').replace(/\/+$/,''));
-    const mode=el('select',{className:'field',ariaLabel:'Sign-in method'},
-      el('option',{value:'password',textContent:'Username + password'}),
-      el('option',{value:'key',textContent:'API key'}));
-    if(r && !r.user && r?.secret) mode.value='key';
-    const user=input('Jellyfin username','username',r?.user||'');
-    const secret=input('Password','', '', true);
-    const wrap=el('div',{className:'fields'});
-    const sync=()=>{const key=mode.value==='key';
-      secret.placeholder=saved ? 'Saved. Leave empty to keep it' : (key?'Paste API key from Dashboard > API Keys':'Jellyfin password');
-      secret.setAttribute('aria-label',key?'API key':'Password');
-      wrap.replaceChildren(labelled(mode),...(key?[]:[labelled(user)]),labelled(secret));
-      const labels=wrap.querySelectorAll('label'); if(labels.length) labels[labels.length-1].childNodes[0].textContent=key?'API key':'Password';
-    };
-    mode.onchange=sync; sync();
-    const values=()=>({id:r?.id,kind:t.provider,url:url.value,user:mode.value==='key'?'':user.value,secret:secret.value,name:name.value});
-    form(title,back,t.icon,'Connect to Jellyfin. Use your server URL. Sign in with a Jellyfin username/password, or use an API key (Dashboard > API Keys).',[name,url,wrap],{saveText,
-      test:['Test connection',async()=>{toast('Checking…',true);if(await api('test_remote',values()))toast('It works')}],
-      save:async()=>await enable()&&act(now?'update_remote':'add_remote',values()),
-      more:now?btn('Update songs',()=>{shut();act('sync_remotes')}):null,remove:now?remove('remove_remote',{id:r.id}):null});
-    return;
-  }
+  const keyOnly=type==='plex',server=keyOnly||type==='subsonic'||type==='jellyfin';
+  const url=type==='bandcamp'?null:input(server?'Server address':'Folder address',{plex:'http://192.168.1.10:32400',jellyfin:'http://192.168.1.10:8096',subsonic:'http://192.168.1.10:4533'}[type]||'https://nas.local/music',(r?.url||'').replace(/\/rest$/,''));
+  const user=keyOnly?null:input(type==='bandcamp'?'Subsonic user name':type==='jellyfin'?'User name (leave empty to use an API key)':'User name','User name',r?.user||'');
+  const secret=input(type==='plex'?'Plex token':type==='jellyfin'?'API key or password':type==='bandcamp'?'Subsonic password':'Password',saved||(type==='plex'?'Paste your token':type==='jellyfin'?'Paste the key or password':'Password'),'',true);
+  let ticket='';
+  const values=()=>({id:r?.id,kind:t.provider,url:url?.value||'',user:user?.value||'',secret:secret.value,name:name.value,ticket});
+  const helper=el('div',{className:'signin'}),out=el('div',{className:'signout'}),bar=el('div',{className:'signbar'});helper.append(bar,out);
+  const note=(text)=>{out.replaceChildren(el('p',{className:'dim',textContent:text}))};
+  const gone=()=>!helper.isConnected;
   if(type==='plex'){
-    const url=input('Plex server address','http://192.168.1.10:32400',(r?.url||'').replace(/\/$/,''));
-    const secret=input('Plex token (X-Plex-Token)',saved||'Paste your Plex token','',true);
-    const help=el('p',{className:'dim',textContent:'Sign in with Plex to fill the token automatically, or paste a token manually. Pick the server address Tessera can reach.'});
-    const status=el('p',{className:'dim'});
-    const serversBox=el('div',{className:'fields'});
-    let poll=0;
-    const stop=()=>{if(poll){clearInterval(poll);poll=0}};
-    const values=()=>({id:r?.id,kind:t.provider,url:url.value,user:'',secret:secret.value,name:name.value});
-    const signIn=async()=>{
-      stop(); status.textContent='Contacting Plex…'; serversBox.replaceChildren();
-      const d=await api('plex_auth_start',{});
-      if(!d){status.textContent='Could not start Plex sign-in.';return}
-      status.replaceChildren('Open Plex and approve access: ',el('a',{href:d.url,target:'_blank',rel:'noopener',textContent:'Sign in with Plex'}),el('span',{textContent:' (waiting…)'}));
-      window.open(d.url,'_blank','noopener');
-      poll=setInterval(async()=>{
-        const c=await api('plex_auth_check',{id:d.id,code:d.code,client:d.client});
-        if(!c) return;
-        if(!c.done) return;
-        stop();
-        secret.value=c.token||secret.value;
-        const servers=(c.servers||[]);
-        if(!servers.length){status.textContent='Signed in. No Plex servers were found for this account; enter the server address manually.';return}
-        status.textContent='Signed in. Choose a server:';
-        serversBox.replaceChildren(...servers.map((srv,i)=>{
-          const b=el('button',{type:'button',className:'item',onclick:()=>{
-            url.value=srv.best||srv.connections?.[0]?.uri||url.value;
-            if(!name.value.trim()) name.value=srv.name||name.value;
-            status.textContent='Selected '+(srv.name||'server')+'. You can test the connection now.';
-          }},icon('server'),el('span',{className:'grow'},el('span',{textContent:srv.name||'Plex server'}),el('small',{className:'dim',textContent:(srv.connections||[]).map(x=>x.uri).join(' • ')||'No direct address'})));
-          return b;
-        }));
-      },2000);
-      setTimeout(()=>{if(poll){stop(); if(status.textContent.includes('waiting')) status.textContent='Plex sign-in timed out. Try again or paste a token manually.'}},120000);
+    let client='';try{client=localStorage.getItem('tessera-plex')||''}catch{}
+    if(!client){client=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('tessera-plex',client)}catch{}}
+    const start=async()=>{
+      const d=await api('plex_start',{client});if(!d)return;
+      window.open(d.link,'_blank','noopener');note('Approve Tessera in the Plex window that opened. This page will notice.');
+      for(let i=0;i<150&&!gone();i++){
+        await new Promise(r=>setTimeout(r,2000));if(gone())return;
+        const c=await quiet('plex_check',{id:d.id}).catch(()=>null);
+        if(c&&c.done){
+          if(!c.servers.length){note('That Plex account has no servers. Check that your server is signed in to it.');return}
+          out.replaceChildren(el('p',{className:'dim',textContent:'Choose your server'}),...c.servers.map(sv=>btn(sv.name,async()=>{
+            note('Looking for '+sv.name+'…');const p=await api('plex_pick',{id:d.id,index:sv.index});
+            if(!p){start.again();return}
+            ticket=p.ticket;if(url)url.value=p.url;if(!name.value)name.value=p.name;note('Signed in. '+p.name+' is ready to add.')})));return}
+      }
+      note('That took too long. Try again.');
     };
-    form(title,back,t.icon,'Connect to Plex. Use “Sign in with Plex” to authorize Tessera, then pick your server.',[name,url,secret,el('div',{className:'bar'},btn('Sign in with Plex',signIn)),status,serversBox,help],{saveText,
-      test:['Test connection',async()=>{toast('Checking…',true);if(await api('test_remote',values()))toast('It works')}],
-      save:async()=>{stop();return await enable()&&act(now?'update_remote':'add_remote',values())},
-      more:now?btn('Update songs',()=>{stop();shut();act('sync_remotes')}):null,remove:now?()=>{stop(); if(confirm('Remove '+title+' from the Collection? Your files are not deleted.')){shut();act('remove_remote',{id:r.id})}}:null});
-    return;
+    start.again=()=>note('Could not reach that server. Check that it is on, then try again.');
+    bar.append(btn('Sign in with Plex',start));
   }
-  const keyOnly=false,server=type==='subsonic';
-  const url=type==='bandcamp'?null:input(server?'Server address':'Folder address',{subsonic:'http://192.168.1.10:4533'}[type]||'https://nas.local/music',(r?.url||'').replace(/\/rest$/,''));
-  const user=input(type==='bandcamp'?'Subsonic user name':server?'User name':'User name',type==='bandcamp'?'Subsonic user name':'User name',r?.user||'');
-  const secret=input(type==='bandcamp'?'Subsonic password':'Password',saved||(type==='bandcamp'?'Subsonic password':'Password'),'',true);
-  const values=()=>({id:r?.id,kind:t.provider,url:url?.value||'',user:user?.value||'',secret:secret.value,name:name.value});
-  form(title,back,t.icon,t.about,[name,url,user,secret].filter(Boolean),{saveText,
+  if(type==='jellyfin'){
+    const find=async()=>{
+      note('Looking on this network…');const d=await api('jf_find',{});if(!d)return;
+      if(!d.servers.length){note('Nothing answered. Type the address, such as 192.168.1.10:8096.');return}
+      out.replaceChildren(el('p',{className:'dim',textContent:'Found on your network'}),...d.servers.map(sv=>btn(sv.name+', '+sv.url.replace(/^https?:\/\//,''),()=>{url.value=sv.url;if(!name.value)name.value=sv.name;note('Address filled in. Now sign in below, or use a code.')})));
+    };
+    const quick=async()=>{
+      const d=await api('jf_quick_start',{url:url.value});if(!d)return;
+      note('Open Jellyfin in a browser where you are signed in, go to your profile, then Quick Connect, and type '+d.code+'.');
+      for(let i=0;i<100&&!gone();i++){
+        await new Promise(r=>setTimeout(r,3000));if(gone())return;
+        const c=await quiet('jf_quick_check',{code:d.code}).catch(e=>({failed:true}));
+        if(c&&c.done){ticket=c.ticket;note('Signed in'+(c.who?' as '+c.who:'')+'. Ready to add.');return}
+        if(c&&c.failed){note('That code stopped working. Try again.');return}
+      }
+      note('That took too long. Try again.');
+    };
+    bar.append(btn('Find Jellyfin',find),btn('Use a code',quick));
+  }
+  form(title,back,t.icon,t.about,[name,url,bar.childNodes.length?helper:null,user,secret].filter(Boolean),{saveText,
     test:['Test connection',async()=>{toast('Checking…',true);if(await api('test_remote',values()))toast('It works')}],
     save:async()=>await enable()&&act(now?'update_remote':'add_remote',values()),
     more:now?btn('Update songs',()=>{shut();act('sync_remotes')}):null,remove:now?remove('remove_remote',{id:r.id}):null});
@@ -239,7 +210,7 @@ function metaForm(name,editing){
     save:()=>{if(key&&!key.value.trim()&&name!=='TheAudioDB'){toast('Enter the key');return false}return act('provider',{kind:'metadata',provider:name,value:true,key:key?.value||''})}});
 }
 
-let spath=[];   // where you are inside Settings
+let spath=[];
 const narrow=matchMedia('(max-width:760px)');
 narrow.addEventListener('change',()=>render());
 const drill=k=>{spath=[...(spath.length||narrow.matches?spath:['look']),k];drawSettings(true)};

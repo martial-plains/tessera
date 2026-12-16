@@ -241,9 +241,9 @@ mod tests {
     use super::*;
     #[test]
     fn weeks_start_on_monday() {
-        let t = 1_797_150_660; // 2026-12-13T08:31:00Z, a Sunday
+        let t = 1_797_150_660;
         let s = week_start(t);
-        assert_eq!(s % WEEK, 345_600); // epoch Thursday, so Mondays are 4 days into each 7-day cycle
+        assert_eq!(s % WEEK, 345_600);
         assert!(s <= t && t < s + WEEK);
         assert_eq!(week_start(s), s);
         assert_eq!(week_start(s + WEEK - 1), s);

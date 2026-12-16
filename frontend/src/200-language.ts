@@ -6,7 +6,7 @@ const TR_ATTRS=['aria-label','title','placeholder','alt'];
 const trNodes=new WeakMap(),trAttrs=new WeakMap();
 function trLookup(text){
   const v=LANG.dict.get(text);if(v)return v;
-  if(text.includes(' · ')){  // "2018 · 2 discs · 6 songs": translate each part
+  if(text.includes(' · ')){
     let any=false;const parts=text.split(' · ').map(x=>{const t=trLookup(x);if(t)any=true;return t||x});
     if(any)return parts.join(' · ');
   }
@@ -51,7 +51,7 @@ function trFlush(){
   if(LANG.obs)for(const m of LANG.obs.takeRecords())noteMut(m);
   const batch=[...trQueue];trQueue=new Set();
   for(const x of batch){if(x.kind==='attr')trAttr(x.node,x.name);else trTree(x.node)}
-  LANG.obs?.takeRecords(); // drop the changes made just now
+  LANG.obs?.takeRecords();
 }
 function trLater(x){trQueue.add(x);if(!trScheduled){trScheduled=true;queueMicrotask(trFlush)}}
 function watchTr(){

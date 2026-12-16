@@ -176,7 +176,7 @@ fn run_archive_import(db_path: &PathBuf, query: &str, task_id: Option<i64>) -> R
         }
         if total_seen >= total { break }
         page += 1;
-        if page > 200 { break; } // safety cap
+        if page > 200 { break; }
     }
     Ok(())
 }
